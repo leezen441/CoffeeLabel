@@ -207,7 +207,7 @@ body {
 }
 
 .cl-roaster {
-  font-size: calc(3.1 * var(--u));
+  font-size: calc(3.1 * var(--u) * var(--roaster-fit, 1));
   font-weight: 700;
   letter-spacing: calc(0.18 * var(--u));
   text-transform: uppercase;
@@ -741,6 +741,24 @@ body {
  */
 .cl-frame.cl-mono {
   --u: calc(var(--lw) / 58);
+  /*
+   * Less air, bigger type. Of a 50 x 30 mm label the padding and the gaps
+   * between blocks were taking 12 of the 30 mm, leaving the words 18 — and
+   * the auto-fit then shrinks the words, never the air. Tightening both hands
+   * that back to the type without moving a single block. The sides stay wider
+   * than the top and bottom: the B2 Pro's head is 48 mm across 50 mm paper, so
+   * about a millimetre at each edge may never be printed.
+   */
+  padding: calc(1.2 * var(--u)) calc(2.6 * var(--u));
+}
+
+.cl-mono .cl-fit {
+  gap: calc(0.55 * var(--u));
+}
+
+/* One line, always — see the roaster pass in Sticker.tsx. */
+.cl-mono .cl-roaster {
+  white-space: nowrap;
 }
 
 .cl-mono .cl-rest-window {

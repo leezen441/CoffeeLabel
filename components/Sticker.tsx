@@ -304,6 +304,28 @@ export default function Sticker({
     };
 
     /**
+     * On a thermal label the roaster's name is held to one line, so growing
+     * the type can no longer push it onto a second one and shove every row
+     * below it down. It gives way before the roast beans do: the beans are
+     * already the smallest thing in the row.
+     */
+    const fitRoaster = () => {
+      if (!frame.classList.contains("cl-mono")) return;
+      const head = fit.querySelector<HTMLElement>(".cl-head");
+      const roaster = head?.querySelector<HTMLElement>(".cl-roaster");
+      if (!head || !roaster) return;
+      roaster.style.setProperty("--roaster-fit", "1");
+      const over = head.scrollWidth - head.clientWidth;
+      const width = roaster.getBoundingClientRect().width;
+      if (over > 0.5 && width > 0) {
+        roaster.style.setProperty(
+          "--roaster-fit",
+          String(Math.max(0.5, (width - over) / width)),
+        );
+      }
+    };
+
+    /**
      * The roast beans and their label can't wrap either. Shrink that group by
      * exactly the overflow rather than the whole sticker.
      */
@@ -341,6 +363,7 @@ export default function Sticker({
 
     const fitRows = () => {
       fitSpecsRows();
+      fitRoaster();
       fitRoastGroup();
       fitName();
     };
