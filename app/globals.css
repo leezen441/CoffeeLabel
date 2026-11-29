@@ -747,10 +747,12 @@ body {
   opacity: 1;
 }
 
-/* A ring, not a disc: a solid dot this small closes up into a blob. */
-.cl-mono .cl-note-dot {
-  background: transparent;
-  border: calc(0.45 * var(--u)) solid var(--cl-ink);
+/* The flavours as one line, a size down: of everything on the label they are
+   the part you can still read slowly. */
+.cl-notes-plain {
+  display: block;
+  font-size: calc(2.3 * var(--u));
+  font-weight: 600;
 }
 
 .cl-mono .cl-placeholder {

@@ -236,11 +236,10 @@ export default function Sticker({
   /**
    * A thermal roll is about half the width the rest of the design is drawn
    * for. Everything still fits, but only by shrinking the type until none of
-   * it can be read, so this layout gives up the two blocks the bag itself
-   * already carries — the tasting notes and the altitude — and spends the
-   * room on the name, the dates and the origin.
+   * it can be read, so this layout gives up the altitude, which the bag
+   * itself already carries, and spends the room on the name, the dates, the
+   * origin and the tasting notes.
    */
-  const showNotes = !mono;
   const theme: Palette = mono ? MONO_PALETTE : paletteFor(label);
   const size = labelSize(label, variant);
   const roast = ROAST_LEVELS[label.roastLevel] ?? ROAST_LEVELS[3];
@@ -517,20 +516,28 @@ export default function Sticker({
           </div>
         )}
 
-        {!brewOnly && showNotes && label.tastingNotes.length > 0 && (
-          <div className="cl-notes">
-            {label.tastingNotes.map((note) => (
-              <span key={note} className="cl-note">
-                <span
-                  className="cl-note-dot"
-                  // In black and white every flavour would be the same dot, so
-                  // the stylesheet gives it one shape and no colour is set.
-                  style={mono ? undefined : { background: flavorColor(note) }}
-                />
-                {note}
-              </span>
-            ))}
-          </div>
+        {!brewOnly && label.tastingNotes.length > 0 && (
+          /* One plain line on a thermal label. The dot is what tells the
+             flavours apart, and in a single colour it tells you nothing while
+             costing the width that pushes four notes onto a second line —
+             which on a 30 mm label is a row the dates need more. */
+          mono ? (
+            <div className="cl-notes cl-notes-plain">
+              {label.tastingNotes.join(" · ")}
+            </div>
+          ) : (
+            <div className="cl-notes">
+              {label.tastingNotes.map((note) => (
+                <span key={note} className="cl-note">
+                  <span
+                    className="cl-note-dot"
+                    style={{ background: flavorColor(note) }}
+                  />
+                  {note}
+                </span>
+              ))}
+            </div>
+          )
         )}
 
         {!beansOnly && brews.length > 0 && <div className="cl-rule" />}
