@@ -38,6 +38,27 @@ const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayout
 const MIN_FIT = 0.3;
 const MAX_FIT = 1.9;
 
+/**
+ * Marks the peak window on a thermal label, where the words "Peak window"
+ * were. Drawn plain — a rosette's scallops and ribbons close up into a blob
+ * at 35 dots across, so this is a ring, a solid star and two tails.
+ */
+function PeakMark() {
+  return (
+    <svg className="cl-peak-mark" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="9" r="7.2" fill="none" stroke="currentColor" strokeWidth="1.7" />
+      <path d="M12 4.6l1.62 3.3 3.64.53-2.63 2.57.62 3.62L12 12.94l-3.25 1.71.62-3.62L6.74 8.43l3.64-.53z" />
+      <path
+        d="M9.6 15.2 6.6 22.9l2.9-1.4 1.6 1.9M14.4 15.2l3 7.7-2.9-1.4-1.6 1.9"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 function Bean({ filled, color }: { filled: boolean; color: string }) {
   return (
     <svg className="cl-bean" viewBox="0 0 24 24" aria-hidden="true">
@@ -315,12 +336,16 @@ export default function Sticker({
       const roaster = head?.querySelector<HTMLElement>(".cl-roaster");
       if (!head || !roaster) return;
       roaster.style.setProperty("--roaster-fit", "1");
-      const over = head.scrollWidth - head.clientWidth;
-      const width = roaster.getBoundingClientRect().width;
-      if (over > 0.5 && width > 0) {
+      // Its own overflow, not the head's: the roaster clips itself rather
+      // than pushing the head wide, so the head always measures as fitting.
+      const available = roaster.clientWidth;
+      const needed = roaster.scrollWidth;
+      if (available > 0 && needed > available + 0.5) {
         roaster.style.setProperty(
           "--roaster-fit",
-          String(Math.max(0.5, (width - over) / width)),
+          // Only a size or so down. Past that the name is unreadable, and a
+          // readable "ROOTS COFFEE ROASTER…" beats the whole of it at 4 pt.
+          String(Math.max(0.8, available / needed)),
         );
       }
     };
@@ -330,6 +355,10 @@ export default function Sticker({
      * exactly the overflow rather than the whole sticker.
      */
     const fitRoastGroup = () => {
+      // Not on a thermal label: there the beans are an icon that has to stay
+      // legible on a dot grid, so the roaster beside them gives way instead
+      // and this pass would only fight it.
+      if (frame.classList.contains("cl-mono")) return;
       const head = fit.querySelector<HTMLElement>(".cl-head");
       const roast = head?.querySelector<HTMLElement>(".cl-roast");
       if (!head || !roast) return;
@@ -465,6 +494,14 @@ export default function Sticker({
   // The rest track spans 0 → (window end + 50%), so the peak block sits in the
   // middle third and there is visible room after it.
   const restSpan = Math.max(rest.to * 1.5, rest.to + 7);
+  const roastBeans = (
+    <div className="cl-beans" aria-label={`Roast level ${label.roastLevel} of 5`}>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <Bean key={n} filled={n <= label.roastLevel} color={theme.bean} />
+      ))}
+    </div>
+  );
+
   const restBar = {
     startPct: (rest.from / restSpan) * 100,
     widthPct: ((rest.to - rest.from) / restSpan) * 100,
@@ -493,14 +530,15 @@ export default function Sticker({
         {!brewOnly && (
           <div className="cl-head">
             <div className="cl-roaster">{ph(label.roaster, "Roaster name")}</div>
-            <div className="cl-roast">
-              <div className="cl-beans" aria-label={`Roast level ${label.roastLevel} of 5`}>
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <Bean key={n} filled={n <= label.roastLevel} color={theme.bean} />
-                ))}
+            {/* On a thermal label the roast group moves down to the peak row,
+                where there is room for it, and the roaster gets the whole of
+                this one instead of half. */}
+            {!mono && (
+              <div className="cl-roast">
+                {roastBeans}
+                <span className="cl-roast-name">{roast.name}</span>
               </div>
-              <span className="cl-roast-name">{roast.name}</span>
-            </div>
+            )}
           </div>
         )}
 
@@ -664,8 +702,13 @@ export default function Sticker({
             <div className="cl-rule" />
             <div className="cl-rest">
               <div className="cl-rest-head">
-                <span className="cl-rest-label">Peak window</span>
+                {/* The beans stand where the words "Peak window" do on a
+                    colour label: on a 50 mm roll the row can carry one or the
+                    other, and the mark beside the dates says which window
+                    they are. */}
+                {mono ? roastBeans : <span className="cl-rest-label">Peak window</span>}
                 <span className="cl-rest-value">
+                  {mono && <PeakMark />}
                   <b>{restDates}</b>
                   {live && age !== null && age >= 0 && (
                     <>
