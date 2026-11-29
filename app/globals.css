@@ -770,8 +770,8 @@ body {
    bean is an outline, and at the old size it was 21 dots across on the
    printer — too fine for one to tell from a filled one. */
 .cl-mono .cl-bean {
-  width: calc(4.4 * var(--u));
-  height: calc(4.4 * var(--u));
+  width: calc(3.8 * var(--u));
+  height: calc(3.8 * var(--u));
 }
 
 .cl-mono .cl-beans {
@@ -781,8 +781,9 @@ body {
 
 /* The mark that replaces the words, set on the dates it belongs to. */
 .cl-peak-mark {
-  width: calc(4 * var(--u));
-  height: calc(4 * var(--u));
+  /* The same size as a bean, so neither end of the row outweighs the other. */
+  width: calc(3.8 * var(--u));
+  height: calc(3.8 * var(--u));
   flex-shrink: 0;
   fill: currentColor;
   color: var(--cl-accent);
