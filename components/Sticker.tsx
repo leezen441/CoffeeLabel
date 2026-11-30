@@ -432,7 +432,13 @@ export default function Sticker({
        */
       if (beansOnly && fit.scrollHeight * s < avail - 1) {
         fit.style.height = `${avail / s}px`;
-        fit.style.justifyContent = "space-between";
+        // The thermal card is a ruled grid: spacing its blocks apart would
+        // break every rule into a floating piece with a gap under it. Its
+        // rows grow into the spare height instead, which keeps the rules
+        // joined and centres each row's content inside its own band.
+        fit.style.justifyContent = fit.classList.contains("cl-th")
+          ? ""
+          : "space-between";
       }
     };
 

@@ -774,15 +774,22 @@ body {
  * a labelled notes field, and the two dates along the foot. Rules, not fills —
  * a solid panel this size is a lot of heat for a thermal head to lay down.
  */
-.cl-th {
+/* Two classes, to beat the gap the mono layout sets on .cl-fit: on a ruled
+   grid a gap is a break in every rule. */
+.cl-fit.cl-th {
   gap: 0;
+}
+
+/* Spare height goes into the rows themselves, so the blocks stay joined and
+   every rule runs from one edge to the next. */
+.cl-th > * {
+  flex-grow: 1;
 }
 
 .cl-th-top {
   display: flex;
   align-items: stretch;
   gap: calc(2 * var(--u));
-  padding-bottom: calc(1 * var(--u));
 }
 
 .cl-th-brand {
@@ -801,6 +808,9 @@ body {
 }
 
 .cl-th-id {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   min-width: 0;
   flex: 1;
 }
@@ -894,7 +904,8 @@ body {
   justify-content: space-between;
   gap: calc(2 * var(--u));
   border-top: calc(0.25 * var(--u)) solid var(--cl-rule);
-  padding-top: calc(0.9 * var(--u));
+  /* Even, so the dates sit on the middle of their band and not below it. */
+  padding: calc(0.9 * var(--u)) 0;
   font-size: calc(2.4 * var(--u));
   color: var(--cl-muted);
   white-space: nowrap;
