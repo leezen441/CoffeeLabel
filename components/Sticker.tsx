@@ -282,7 +282,18 @@ export default function Sticker({
       fit.style.width = untouched ? "100%" : `${100 / s}%`;
     };
 
-    const clamp = (s: number) => Math.max(MIN_FIT, Math.min(MAX_FIT, s));
+    /**
+     * The thermal card is never enlarged past the sizes its stylesheet sets.
+     * Every size on it is a multiple of the label's own width, so holding the
+     * scale at 1 is what makes two bags of the same size print at the same
+     * size — scaled up to fill, a label with little on it came out in bigger
+     * type than one with a lot, and no two looked alike. It may still shrink,
+     * which is the only thing standing between an overfull label and text
+     * running off the edge.
+     */
+    const card = fit.classList.contains("cl-th");
+    const maxFit = card ? 1 : MAX_FIT;
+    const clamp = (s: number) => Math.max(MIN_FIT, Math.min(maxFit, s));
 
     /**
      * The specs row must never wrap. Rather than shrinking the whole sticker to
@@ -396,6 +407,31 @@ export default function Sticker({
       }
     };
 
+    /**
+     * On the thermal card the coffee's name is the only thing that changes
+     * size. Every other row is set in millimetres of the label and keeps its
+     * size whatever is on the bag, so the name takes the slack: its block is
+     * what is left of the label once the rest have had theirs, and the name
+     * shrinks until it fits that, one line or three.
+     */
+    const fitNameBox = () => {
+      if (!card) return;
+      const box = fit.querySelector<HTMLElement>(".cl-th-name-box");
+      const name = box?.querySelector<HTMLElement>(".cl-name");
+      if (!box || !name) return;
+      let k = 1;
+      name.style.setProperty("--name-fit", "1");
+      // Stepped rather than solved: the name rewraps at every size, so how
+      // tall it comes out is not a straight line through the sizes tried.
+      // Not below three fifths, where the name is still half again the size
+      // of the words under it. A label whose name will not fit even there is
+      // better served by the fallback below than by a name nobody can read.
+      while (k > 0.6 && name.scrollHeight > box.clientHeight + 0.5) {
+        k -= 0.05;
+        name.style.setProperty("--name-fit", String(k));
+      }
+    };
+
     const fitRows = () => {
       fitSpecsRows();
       fitRoaster();
@@ -412,6 +448,37 @@ export default function Sticker({
       const avail =
         frame.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
       if (avail <= 0) return;
+
+      /*
+       * The thermal card is never scaled. It is a label format: two bags of
+       * the same size print the same size, so every row keeps the size its
+       * stylesheet gives it and the block is simply the height of the label.
+       * The coffee's name is what gives — see fitNameBox, which is why the
+       * card wants a definite height here rather than one it grew to.
+       */
+      if (card) {
+        apply(1);
+        fit.style.height = `${avail}px`;
+        // Twice: the first pass settles how the facts and the notes wrap,
+        // the second fits the name to what that left it.
+        fitRows();
+        fitNameBox();
+        fitRows();
+        fitNameBox();
+        // Unless even the smallest the name goes does not fit what is left —
+        // a long name over a bag with a lot written about it. Rather than let
+        // the name band be cut off, that one falls through to scaling the
+        // whole block, as the colour stickers do. Its own overflow is what
+        // has to be asked about: the band is clipped by its block, so the
+        // block itself reports no overflow at all.
+        const box = fit.querySelector<HTMLElement>(".cl-th-name-box");
+        const name = box?.querySelector<HTMLElement>(".cl-name");
+        const nameFits =
+          !box || !name || name.scrollHeight <= box.clientHeight + 0.5;
+        if (nameFits && fit.scrollHeight <= fit.clientHeight + 0.5) return;
+        fit.style.height = "";
+        name?.style.setProperty("--name-fit", "1");
+      }
 
       // Changing the scale also changes how the text wraps, so a single pass
       // always overshoots. Iterate to a fixed point for a tight fit. Later
@@ -554,7 +621,9 @@ export default function Sticker({
                 <span className="cl-roaster">{ph(label.roaster, "Roaster name")}</span>
               </div>
               <div className="cl-th-id">
-                <h1 className="cl-name">{ph(label.coffeeName, "Coffee name")}</h1>
+                <div className="cl-th-name-box">
+                  <h1 className="cl-name">{ph(label.coffeeName, "Coffee name")}</h1>
+                </div>
                 {/* Variety, process and origin on one line — three lines is a
                     third of a 30 mm label — each behind the icon that says
                     which of the three it is. */}

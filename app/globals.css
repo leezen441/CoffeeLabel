@@ -780,10 +780,30 @@ body {
   gap: 0;
 }
 
-/* Spare height goes into the rows themselves, so the blocks stay joined and
-   every rule runs from one edge to the next. */
+/* Spare height goes to the block holding the name, which is the only thing
+   on the card that changes size; the rest keep theirs and stay joined, so
+   every rule still runs from one edge to the next. */
 .cl-th > * {
+  flex-grow: 0;
+  flex-shrink: 0;
+}
+
+/* The one block that gives: it takes the spare height, and where there is
+   none to take it gives its own up to the rows below rather than pushing
+   them off the label. */
+.cl-th-top {
   flex-grow: 1;
+  flex-shrink: 1;
+  min-height: 0;
+}
+
+.cl-th-name-box {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-height: 0;
+  /* Belt and braces: the band must never ride over the line under it. */
+  overflow: hidden;
 }
 
 .cl-th-top {
@@ -802,7 +822,7 @@ body {
 }
 
 .cl-th-brand .cl-roaster {
-  font-size: calc(3 * var(--u) * var(--roaster-fit, 1));
+  font-size: calc(2.6 * var(--u) * var(--roaster-fit, 1));
   line-height: 1.15;
   white-space: normal;
 }
@@ -825,7 +845,7 @@ body {
   background: var(--cl-ink);
   color: var(--cl-paper);
   padding: calc(0.5 * var(--u)) calc(1.2 * var(--u)) calc(0.9 * var(--u));
-  font-size: calc(6 * var(--u) * var(--name-fit, 1));
+  font-size: calc(5.2 * var(--u) * var(--name-fit, 1));
   /* A shade looser than the colour sticker's: a name long enough to take two
      lines sets them white-on-black, where they close up on each other. */
   line-height: 1.12;
@@ -838,7 +858,7 @@ body {
   flex-wrap: wrap;
   align-items: center;
   gap: calc(0.3 * var(--u)) calc(1.1 * var(--u));
-  font-size: calc(2.7 * var(--u));
+  font-size: calc(2.35 * var(--u));
   line-height: 1.2;
   color: var(--cl-ink);
   margin-top: calc(0.5 * var(--u));
@@ -856,8 +876,8 @@ body {
 }
 
 .cl-th-fact .cl-origin-icon {
-  width: calc(2.6 * var(--u));
-  height: calc(2.6 * var(--u));
+  width: calc(2.3 * var(--u));
+  height: calc(2.3 * var(--u));
 }
 
 .cl-th-row {
@@ -871,7 +891,7 @@ body {
   align-items: center;
   gap: calc(1.2 * var(--u));
   padding: calc(0.9 * var(--u)) 0;
-  font-size: calc(2.6 * var(--u));
+  font-size: calc(2.25 * var(--u));
   min-width: 0;
 }
 
@@ -882,7 +902,7 @@ body {
   overflow: hidden;
   /* Shrinks itself to whatever the beans and the weight leave — see the
      roast-date pass in Sticker.tsx. */
-  font-size: calc(2.6 * var(--u) * var(--roasted-fit, 1));
+  font-size: calc(2.25 * var(--u) * var(--roasted-fit, 1));
   border-right: calc(0.25 * var(--u)) solid var(--cl-rule);
   padding-right: calc(1.6 * var(--u));
 }
@@ -905,7 +925,7 @@ body {
   flex-shrink: 0;
   border-right: calc(0.25 * var(--u)) solid var(--cl-rule);
   padding: 0 calc(0.6 * var(--u));
-  font-size: calc(2.1 * var(--u));
+  font-size: calc(1.85 * var(--u));
   font-weight: 700;
   letter-spacing: calc(0.12 * var(--u));
   text-transform: uppercase;
@@ -916,7 +936,7 @@ body {
 .cl-th-notes {
   flex: 1;
   padding-left: calc(2 * var(--u));
-  font-size: calc(2.5 * var(--u));
+  font-size: calc(2.2 * var(--u));
   font-weight: 600;
   line-height: 1.15;
 }
@@ -929,7 +949,7 @@ body {
   border-top: calc(0.25 * var(--u)) solid var(--cl-rule);
   /* Even, so the dates sit on the middle of their band and not below it. */
   padding: calc(0.9 * var(--u)) 0;
-  font-size: calc(2.4 * var(--u));
+  font-size: calc(2.1 * var(--u));
   color: var(--cl-muted);
   white-space: nowrap;
 }
@@ -944,8 +964,8 @@ body {
 }
 
 .cl-th .cl-bean {
-  width: calc(3.4 * var(--u));
-  height: calc(3.4 * var(--u));
+  width: calc(3 * var(--u));
+  height: calc(3 * var(--u));
 }
 
 .cl-mono .cl-rest-window {
