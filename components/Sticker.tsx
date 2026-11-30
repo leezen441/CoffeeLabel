@@ -527,10 +527,29 @@ export default function Sticker({
               </div>
               <div className="cl-th-id">
                 <h1 className="cl-name">{ph(label.coffeeName, "Coffee name")}</h1>
-                {/* Variety, process and origin on one line. Three lines is a
-                    third of a 30 mm label, and every other size on it was
-                    being paid for out of them. */}
-                <div className="cl-th-facts">{originBits.join(" · ")}</div>
+                {/* Variety, process and origin on one line — three lines is a
+                    third of a 30 mm label — each behind the icon that says
+                    which of the three it is. */}
+                <div className="cl-th-facts">
+                  {label.variety && (
+                    <span className="cl-th-fact">
+                      <OriginIcon kind="variety" />
+                      {label.variety}
+                    </span>
+                  )}
+                  {processText(label) && (
+                    <span className="cl-th-fact">
+                      <OriginIcon kind="process" />
+                      {processText(label)}
+                    </span>
+                  )}
+                  {label.origin && (
+                    <span className="cl-th-fact">
+                      <OriginIcon kind="origin" />
+                      {label.origin}
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
 

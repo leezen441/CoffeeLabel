@@ -834,10 +834,28 @@ body {
 }
 
 .cl-th-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(0.3 * var(--u)) calc(1.1 * var(--u));
   font-size: calc(2.7 * var(--u));
   line-height: 1.2;
-  color: var(--cl-muted);
+  color: var(--cl-ink);
   margin-top: calc(0.5 * var(--u));
+}
+
+.cl-th-fact {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(0.5 * var(--u));
+  /* Whole, or on the next line: half a fact squeezed by its neighbours reads
+     as neither. */
+  flex-shrink: 0;
+}
+
+.cl-th-fact .cl-origin-icon {
+  width: calc(2.6 * var(--u));
+  height: calc(2.6 * var(--u));
 }
 
 .cl-th-row {
