@@ -822,7 +822,9 @@ body {
 }
 
 .cl-th-brand .cl-roaster {
-  font-size: calc(2.6 * var(--u) * var(--roaster-fit, 1));
+  /* Larger than the rest of the card on purpose: with the coffee's name set
+     in its band, the roaster is the other thing read from across a shelf. */
+  font-size: calc(3 * var(--u) * var(--roaster-fit, 1));
   line-height: 1.15;
   white-space: normal;
 }
