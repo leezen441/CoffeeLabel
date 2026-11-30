@@ -805,8 +805,20 @@ body {
   flex: 1;
 }
 
+/*
+ * A black band with the name knocked out of it, as on the card this follows.
+ * The one solid area on the label, and kept inside the frame's padding rather
+ * than bled to the edge: the B2 Pro's head is 48 mm across 50 mm paper, so a
+ * band run to the edge would come out clipped on one side.
+ */
 .cl-th .cl-name {
+  background: var(--cl-ink);
+  color: var(--cl-paper);
+  padding: calc(0.5 * var(--u)) calc(1.2 * var(--u)) calc(0.9 * var(--u));
   font-size: calc(6 * var(--u) * var(--name-fit, 1));
+  /* A shade looser than the colour sticker's: a name long enough to take two
+     lines sets them white-on-black, where they close up on each other. */
+  line-height: 1.12;
   text-transform: uppercase;
   letter-spacing: calc(0.02 * var(--u));
 }
