@@ -38,27 +38,6 @@ const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayout
 const MIN_FIT = 0.3;
 const MAX_FIT = 1.9;
 
-/**
- * Marks the peak window on a thermal label, where the words "Peak window"
- * were. Drawn plain — a rosette's scallops and ribbons close up into a blob
- * at 35 dots across, so this is a ring, a solid star and two tails.
- */
-function PeakMark() {
-  return (
-    <svg className="cl-peak-mark" viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="9" r="7.2" fill="none" stroke="currentColor" strokeWidth="1.7" />
-      <path d="M12 4.6l1.62 3.3 3.64.53-2.63 2.57.62 3.62L12 12.94l-3.25 1.71.62-3.62L6.74 8.43l3.64-.53z" />
-      <path
-        d="M9.6 15.2 6.6 22.9l2.9-1.4 1.6 1.9M14.4 15.2l3 7.7-2.9-1.4-1.6 1.9"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
 function Bean({ filled, color }: { filled: boolean; color: string }) {
   return (
     <svg className="cl-bean" viewBox="0 0 24 24" aria-hidden="true">
@@ -494,6 +473,13 @@ export default function Sticker({
   // The rest track spans 0 → (window end + 50%), so the peak block sits in the
   // middle third and there is visible room after it.
   const restSpan = Math.max(rest.to * 1.5, rest.to + 7);
+  /**
+   * The thermal bag label is its own card rather than the colour sticker in
+   * black and white — a ruled grid, in the arrangement asked for. The recipe
+   * sticker is not a bag label, so it keeps the ordinary layout.
+   */
+  const thermalCard = mono && !brewOnly;
+
   const roastBeans = (
     <div className="cl-beans" aria-label={`Roast level ${label.roastLevel} of 5`}>
       {[1, 2, 3, 4, 5].map((n) => (
@@ -526,19 +512,69 @@ export default function Sticker({
         } as React.CSSProperties
       }
     >
-      <div ref={fitRef} className="cl-fit">
+      <div ref={fitRef} className={`cl-fit${thermalCard ? " cl-th" : ""}`}>
+        {thermalCard ? (
+          <>
+            <div className="cl-th-top">
+              <div className="cl-th-brand">
+                <span className="cl-roaster">{ph(label.roaster, "Roaster name")}</span>
+              </div>
+              <div className="cl-th-id">
+                <h1 className="cl-name">{ph(label.coffeeName, "Coffee name")}</h1>
+                {/* Variety, process and origin, a line each, as asked. */}
+                <div className="cl-th-facts">
+                  {label.variety && <span>{label.variety}</span>}
+                  {processText(label) && <span>{processText(label)}</span>}
+                  {label.origin && <span>{label.origin}</span>}
+                </div>
+              </div>
+            </div>
+
+            <div className="cl-th-row">
+              <div className="cl-th-cell cl-th-roasted">
+                {label.roastDate ? (
+                  <>
+                    Roasted <b>{formatDate(label.roastDate)}</b>
+                  </>
+                ) : null}
+              </div>
+              <div className="cl-th-cell cl-th-level">
+                {roastBeans}
+                {label.netWeight && <b>{formatWeight(label.netWeight)}</b>}
+              </div>
+            </div>
+
+            <div className="cl-th-row">
+              <div className="cl-th-tag">Notes</div>
+              {/* The cup and "espresso based coffee" of the original are this
+                  field's room instead: the notes run the whole width. */}
+              <div className="cl-th-cell cl-th-notes">
+                {label.tastingNotes.join(", ")}
+              </div>
+            </div>
+
+            <div className="cl-th-foot">
+              {label.showRest && label.roastDate && (
+                <span>
+                  Peak <b>{restDates}</b>
+                </span>
+              )}
+              {bb && (
+                <span>
+                  Best before <b>{formatDate(bb)}</b>
+                </span>
+              )}
+            </div>
+          </>
+        ) : (
+        <>
         {!brewOnly && (
           <div className="cl-head">
             <div className="cl-roaster">{ph(label.roaster, "Roaster name")}</div>
-            {/* On a thermal label the roast group moves down to the peak row,
-                where there is room for it, and the roaster gets the whole of
-                this one instead of half. */}
-            {!mono && (
-              <div className="cl-roast">
-                {roastBeans}
-                <span className="cl-roast-name">{roast.name}</span>
-              </div>
-            )}
+            <div className="cl-roast">
+              {roastBeans}
+              <span className="cl-roast-name">{roast.name}</span>
+            </div>
           </div>
         )}
 
@@ -702,13 +738,8 @@ export default function Sticker({
             <div className="cl-rule" />
             <div className="cl-rest">
               <div className="cl-rest-head">
-                {/* The beans stand where the words "Peak window" do on a
-                    colour label: on a 50 mm roll the row can carry one or the
-                    other, and the mark beside the dates says which window
-                    they are. */}
-                {mono ? roastBeans : <span className="cl-rest-label">Peak window</span>}
+                <span className="cl-rest-label">Peak window</span>
                 <span className="cl-rest-value">
-                  {mono && <PeakMark />}
                   <b>{restDates}</b>
                   {live && age !== null && age >= 0 && (
                     <>
@@ -782,6 +813,8 @@ export default function Sticker({
               )}
             </div>
           </>
+        )}
+        </>
         )}
       </div>
     </div>

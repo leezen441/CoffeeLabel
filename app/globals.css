@@ -766,37 +766,144 @@ body {
   text-overflow: ellipsis;
 }
 
-/* Bigger, now that the beans have the peak row to themselves: an unfilled
-   bean is an outline, and at the old size it was 21 dots across on the
-   printer — too fine for one to tell from a filled one. */
-.cl-mono .cl-bean {
-  width: calc(3.8 * var(--u));
-  height: calc(3.8 * var(--u));
+/* ---- the thermal bag card ---- */
+
+/*
+ * A ruled grid rather than the colour sticker drained of colour: a brand row
+ * over the coffee's name, the roast date against the level and the weight,
+ * a labelled notes field, and the two dates along the foot. Rules, not fills —
+ * a solid panel this size is a lot of heat for a thermal head to lay down.
+ */
+.cl-th {
+  gap: 0;
 }
 
-.cl-mono .cl-beans {
-  gap: calc(0.5 * var(--u));
+.cl-th-top {
+  display: flex;
+  align-items: stretch;
+  gap: calc(2 * var(--u));
+  padding-bottom: calc(1 * var(--u));
+}
+
+.cl-th-brand {
+  display: flex;
   align-items: center;
-}
-
-/* The mark that replaces the words, set on the dates it belongs to. */
-.cl-peak-mark {
-  /* The same size as a bean, so neither end of the row outweighs the other. */
-  width: calc(3.8 * var(--u));
-  height: calc(3.8 * var(--u));
+  width: 34%;
   flex-shrink: 0;
-  fill: currentColor;
-  color: var(--cl-accent);
+  border-right: calc(0.25 * var(--u)) solid var(--cl-rule);
+  padding-right: calc(2 * var(--u));
 }
 
-.cl-mono .cl-rest-head {
+.cl-th-brand .cl-roaster {
+  font-size: calc(3 * var(--u) * var(--roaster-fit, 1));
+  line-height: 1.15;
+  white-space: normal;
+}
+
+.cl-th-id {
+  min-width: 0;
+  flex: 1;
+}
+
+.cl-th .cl-name {
+  font-size: calc(6 * var(--u) * var(--name-fit, 1));
+  text-transform: uppercase;
+  letter-spacing: calc(0.02 * var(--u));
+}
+
+.cl-th-facts {
+  display: flex;
+  flex-direction: column;
+  font-size: calc(2.5 * var(--u));
+  /* Three lines of their own, so they are read as three facts — and tight,
+     because three lines is a third of the label's height. */
+  line-height: 1.12;
+  color: var(--cl-muted);
+  margin-top: calc(0.4 * var(--u));
+}
+
+.cl-th-row {
+  display: flex;
+  align-items: stretch;
+  border-top: calc(0.25 * var(--u)) solid var(--cl-rule);
+}
+
+.cl-th-cell {
+  display: flex;
+  align-items: center;
+  gap: calc(1.2 * var(--u));
+  padding: calc(0.9 * var(--u)) 0;
+  font-size: calc(2.6 * var(--u));
+  min-width: 0;
+}
+
+.cl-th-roasted {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  border-right: calc(0.25 * var(--u)) solid var(--cl-rule);
+  padding-right: calc(1.6 * var(--u));
+}
+
+/* Sized by what it holds rather than a share of the row, so the beans and the
+   weight are never squeezed out past the edge; the roast date takes the rest
+   and is the one that gives. */
+.cl-th-level {
+  gap: calc(1.6 * var(--u));
+  flex-shrink: 0;
+  padding-left: calc(1.6 * var(--u));
+  white-space: nowrap;
+}
+
+/* The label on its side, as in the card this follows. */
+.cl-th-tag {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-right: calc(0.25 * var(--u)) solid var(--cl-rule);
+  padding: 0 calc(0.6 * var(--u));
+  font-size: calc(2.1 * var(--u));
+  font-weight: 700;
+  letter-spacing: calc(0.12 * var(--u));
+  text-transform: uppercase;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+.cl-th-notes {
+  flex: 1;
+  padding-left: calc(2 * var(--u));
+  font-size: calc(2.5 * var(--u));
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.cl-th-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(2 * var(--u));
+  border-top: calc(0.25 * var(--u)) solid var(--cl-rule);
+  padding-top: calc(0.9 * var(--u));
+  font-size: calc(2.4 * var(--u));
+  color: var(--cl-muted);
+  white-space: nowrap;
+}
+
+.cl-th-foot b {
+  color: var(--cl-ink);
+}
+
+.cl-th .cl-beans {
+  gap: calc(0.4 * var(--u));
   align-items: center;
 }
 
-.cl-mono .cl-rest-value {
-  display: inline-flex;
-  align-items: center;
-  gap: calc(0.8 * var(--u));
+.cl-th .cl-bean {
+  width: calc(3.4 * var(--u));
+  height: calc(3.4 * var(--u));
 }
 
 .cl-mono .cl-rest-window {
