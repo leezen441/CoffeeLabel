@@ -521,12 +521,10 @@ export default function Sticker({
               </div>
               <div className="cl-th-id">
                 <h1 className="cl-name">{ph(label.coffeeName, "Coffee name")}</h1>
-                {/* Variety, process and origin, a line each, as asked. */}
-                <div className="cl-th-facts">
-                  {label.variety && <span>{label.variety}</span>}
-                  {processText(label) && <span>{processText(label)}</span>}
-                  {label.origin && <span>{label.origin}</span>}
-                </div>
+                {/* Variety, process and origin on one line. Three lines is a
+                    third of a 30 mm label, and every other size on it was
+                    being paid for out of them. */}
+                <div className="cl-th-facts">{originBits.join(" · ")}</div>
               </div>
             </div>
 

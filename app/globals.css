@@ -812,14 +812,10 @@ body {
 }
 
 .cl-th-facts {
-  display: flex;
-  flex-direction: column;
-  font-size: calc(2.5 * var(--u));
-  /* Three lines of their own, so they are read as three facts — and tight,
-     because three lines is a third of the label's height. */
-  line-height: 1.12;
+  font-size: calc(2.7 * var(--u));
+  line-height: 1.2;
   color: var(--cl-muted);
-  margin-top: calc(0.4 * var(--u));
+  margin-top: calc(0.5 * var(--u));
 }
 
 .cl-th-row {
