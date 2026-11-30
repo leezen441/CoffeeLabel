@@ -878,6 +878,9 @@ body {
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
+  /* Shrinks itself to whatever the beans and the weight leave — see the
+     roast-date pass in Sticker.tsx. */
+  font-size: calc(2.6 * var(--u) * var(--roasted-fit, 1));
   border-right: calc(0.25 * var(--u)) solid var(--cl-rule);
   padding-right: calc(1.6 * var(--u));
 }

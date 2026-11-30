@@ -369,10 +369,38 @@ export default function Sticker({
       });
     };
 
+    /**
+     * The roast date keeps to one line by shrinking itself.
+     *
+     * It shares its row with the roast beans and the net weight, which are
+     * sized in millimetres of the label and take the width they take. How
+     * much is left for the date depends on the scale the whole block settled
+     * at — a label with less on it fits at a larger scale, which leaves this
+     * row proportionally less room — so the date cannot be given a size that
+     * is safe for every label. It gets what is left.
+     */
+    const fitRoastedDate = () => {
+      const cell = fit.querySelector<HTMLElement>(".cl-th-roasted");
+      if (!cell) return;
+      cell.style.setProperty("--roasted-fit", "1");
+      const available = cell.clientWidth;
+      const needed = cell.scrollWidth;
+      if (available > 0 && needed > available + 0.5) {
+        cell.style.setProperty(
+          "--roasted-fit",
+          // A pixel in hand: scaled text does not come out at exactly the
+          // ratio it was scaled by, and the shortfall was landing two pixels
+          // over and still clipping the year.
+          String(Math.max(0.6, (available - 1) / needed)),
+        );
+      }
+    };
+
     const fitRows = () => {
       fitSpecsRows();
       fitRoaster();
       fitRoastGroup();
+      fitRoastedDate();
       fitName();
     };
 
