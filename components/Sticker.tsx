@@ -321,7 +321,7 @@ export default function Sticker({
      * already the smallest thing in the row.
      */
     const fitRoaster = () => {
-      if (!frame.classList.contains("cl-mono")) return;
+      if (!frame.classList.contains("cl-mono") || card) return;
       const head = fit.querySelector<HTMLElement>(".cl-head");
       const roaster = head?.querySelector<HTMLElement>(".cl-roaster");
       if (!head || !roaster) return;
@@ -408,6 +408,29 @@ export default function Sticker({
     };
 
     /**
+     * The roaster's name holds the size the card gives it and only gives way
+     * when it would otherwise be cut off — in small steps, so a name that
+     * barely overruns comes back barely smaller rather than a size down.
+     * Height is what runs out: it wraps, so a brand block squeezed by a busy
+     * label clips the last line rather than overflowing sideways.
+     */
+    const fitBrand = () => {
+      if (!card) return;
+      const cell = fit.querySelector<HTMLElement>(".cl-th-brand");
+      const roaster = cell?.querySelector<HTMLElement>(".cl-roaster");
+      if (!cell || !roaster) return;
+      let k = 1;
+      roaster.style.setProperty("--roaster-fit", "1");
+      const cut = () =>
+        roaster.scrollHeight > cell.clientHeight + 0.5 ||
+        roaster.scrollWidth > roaster.clientWidth + 0.5;
+      while (k > 0.6 && cut()) {
+        k -= 0.04;
+        roaster.style.setProperty("--roaster-fit", String(k));
+      }
+    };
+
+    /**
      * On the thermal card the coffee's name is the only thing that changes
      * size. Every other row is set in millimetres of the label and keeps its
      * size whatever is on the bag, so the name takes the slack: its block is
@@ -462,8 +485,10 @@ export default function Sticker({
         // Twice: the first pass settles how the facts and the notes wrap,
         // the second fits the name to what that left it.
         fitRows();
+        fitBrand();
         fitNameBox();
         fitRows();
+        fitBrand();
         fitNameBox();
         // Unless even the smallest the name goes does not fit what is left —
         // a long name over a bag with a lot written about it. Rather than let

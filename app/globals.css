@@ -844,6 +844,10 @@ body {
  * band run to the edge would come out clipped on one side.
  */
 .cl-th .cl-name {
+  /* Only between words. `anywhere`, which the colour sticker uses as a last
+     resort, was breaking a name mid-word and leaving one letter on a line of
+     its own; the name has two passes to shrink it before it comes to that. */
+  overflow-wrap: break-word;
   background: var(--cl-ink);
   color: var(--cl-paper);
   padding: calc(0.5 * var(--u)) calc(1.2 * var(--u)) calc(0.9 * var(--u));
