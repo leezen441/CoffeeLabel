@@ -74,7 +74,102 @@ function buildInstruction(hasImages: boolean, text: string, corrections: string)
 
 type ProviderOutcome =
   | { ok: true; label: ScanResult; provider: "gemini" | "claude" }
-  | { ok: false; error: string; status: number };
+  | { ok: false; error: string; status: number; detail?: string };
+
+async function discoverGeminiFlashModels(apiKey: string): Promise<string[]> {
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
+    );
+    if (!res.ok) return [];
+    const body = (await res.json()) as {
+      models?: { name?: string; supportedGenerationMethods?: string[] }[];
+    };
+    return (body.models ?? [])
+      .filter(
+        (m) =>
+          m.name &&
+          /gemini.*flash/i.test(m.name) &&
+          !/audio|tts|image-generation|live/i.test(m.name) &&
+          m.supportedGenerationMethods?.includes("generateContent"),
+      )
+      .map((m) => m.name!.replace(/^models\//, ""))
+      .reverse();
+  } catch {
+    return [];
+  }
+}
+
+async function callGeminiModel(
+  apiKey: string,
+  model: string,
+  contents: unknown[],
+): Promise<ProviderOutcome> {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+    model,
+  )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+      contents,
+      generationConfig: {
+        temperature: 0.1,
+        responseMimeType: "application/json",
+        responseSchema: GEMINI_RESPONSE_SCHEMA,
+      },
+    }),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    let msg = errText.slice(0, 220);
+    try {
+      const parsed = JSON.parse(errText) as { error?: { message?: string } };
+      if (parsed?.error?.message) msg = parsed.error.message;
+    } catch {
+      // keep raw snippet
+    }
+    if (
+      (res.status === 400 || res.status === 401 || res.status === 403) &&
+      /api key|permission|unauthenticated/i.test(msg)
+    ) {
+      return { ok: false, error: "bad-key", status: 503, detail: `Gemini ${res.status}: ${msg}` };
+    }
+    if (res.status === 429) {
+      return { ok: false, error: "rate-limited", status: 429, detail: `Gemini 429 (${model}): ${msg}` };
+    }
+    return {
+      ok: false,
+      error: "failed",
+      status: res.status === 400 ? 400 : 502,
+      detail: `Gemini ${res.status} (${model}): ${msg}`,
+    };
+  }
+
+  const body = (await res.json()) as {
+    candidates?: {
+      finishReason?: string;
+      content?: { parts?: { text?: string }[] };
+    }[];
+  };
+  const candidate = body.candidates?.[0];
+  if (candidate?.finishReason === "SAFETY") {
+    return { ok: false, error: "refused", status: 422 };
+  }
+  const rawText = candidate?.content?.parts?.map((p) => p.text ?? "").join("").trim();
+  if (!rawText) {
+    return { ok: false, error: "unreadable", status: 422, detail: `Gemini (${model}) returned empty output` };
+  }
+  try {
+    const parsed = JSON.parse(rawText) as Partial<ScanResult>;
+    return { ok: true, label: normalizeResult(parsed), provider: "gemini" };
+  } catch {
+    return { ok: false, error: "unreadable", status: 422, detail: `Gemini (${model}) returned invalid JSON` };
+  }
+}
 
 async function scanWithGemini(
   apiKey: string,
@@ -90,72 +185,35 @@ async function scanWithGemini(
       role: "user",
       parts: [
         ...images.map((img) => ({
-          inline_data: { mime_type: img.mediaType, data: img.data },
+          inlineData: { mimeType: img.mediaType, data: img.data },
         })),
         { text: instruction },
       ],
     },
   ];
 
-  const models = Array.from(new Set([GEMINI_MODEL, "gemini-2.5-flash-lite"]));
+  const tried = new Set<string>();
+  const initial = Array.from(
+    new Set([GEMINI_MODEL, "gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-2.0-flash"]),
+  );
   let lastError: ProviderOutcome = { ok: false, error: "failed", status: 502 };
 
-  for (const model of models) {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      model,
-    )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  for (const model of initial) {
+    tried.add(model);
+    const out = await callGeminiModel(apiKey, model, contents);
+    if (out.ok || out.error === "bad-key" || out.error === "refused") return out;
+    lastError = out;
+  }
 
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
-        contents,
-        generationConfig: {
-          temperature: 0.1,
-          responseMimeType: "application/json",
-          responseSchema: GEMINI_RESPONSE_SCHEMA,
-        },
-      }),
-    });
-
-    if (res.status === 400 || res.status === 401 || res.status === 403) {
-      const text = await res.text().catch(() => "");
-      if (/api key|permission|unauthenticated/i.test(text)) {
-        return { ok: false, error: "bad-key", status: 503 };
-      }
-      lastError = { ok: false, error: "failed", status: res.status };
-      continue;
-    }
-    if (res.status === 429) {
-      lastError = { ok: false, error: "rate-limited", status: 429 };
-      continue;
-    }
-    if (!res.ok) {
-      lastError = { ok: false, error: "failed", status: 502 };
-      continue;
-    }
-
-    const body = (await res.json()) as {
-      candidates?: {
-        finishReason?: string;
-        content?: { parts?: { text?: string }[] };
-      }[];
-    };
-    const candidate = body.candidates?.[0];
-    if (candidate?.finishReason === "SAFETY") {
-      return { ok: false, error: "refused", status: 422 };
-    }
-    const rawText = candidate?.content?.parts?.map((p) => p.text ?? "").join("").trim();
-    if (!rawText) {
-      return { ok: false, error: "unreadable", status: 422 };
-    }
-    try {
-      const parsed = JSON.parse(rawText) as Partial<ScanResult>;
-      return { ok: true, label: normalizeResult(parsed), provider: "gemini" };
-    } catch {
-      return { ok: false, error: "unreadable", status: 422 };
-    }
+  // If the hardcoded models were retired/404, ask the API which Flash models exist.
+  const discovered = await discoverGeminiFlashModels(apiKey);
+  for (const model of discovered) {
+    if (tried.has(model)) continue;
+    tried.add(model);
+    const out = await callGeminiModel(apiKey, model, contents);
+    if (out.ok || out.error === "bad-key" || out.error === "refused") return out;
+    lastError = out;
+    if (tried.size >= 6) break;
   }
 
   return lastError;
@@ -281,5 +339,8 @@ export async function POST(request: Request) {
     last = outcome;
   }
 
-  return Response.json({ error: last.error }, { status: last.status });
+  return Response.json(
+    { error: last.error, ...(last.detail ? { detail: last.detail } : {}) },
+    { status: last.status },
+  );
 }

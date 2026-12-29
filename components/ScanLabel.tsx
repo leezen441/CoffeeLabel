@@ -34,7 +34,7 @@ type Stage =
   | { at: "idle" }
   | { at: "pick"; tab: "photos" | "text"; photos: PickedPhoto[]; text: string }
   | { at: "working"; via: "ai" | "device"; progress: number }
-  | { at: "failed"; error: ScanError }
+  | { at: "failed"; error: ScanError; detail?: string }
   | {
       at: "review";
       /** what was read, kept as it was so corrections can be measured */
@@ -121,7 +121,7 @@ export default function ScanLabel({
         return;
       }
       if (res.error !== "no-key" && res.error !== "bad-key") {
-        setStage({ at: "failed", error: res.error });
+        setStage({ at: "failed", error: res.error, detail: res.detail });
         return;
       }
 
@@ -171,7 +171,7 @@ export default function ScanLabel({
         return;
       }
       if (res.error !== "no-key" && res.error !== "bad-key" && res.error !== "offline") {
-        setStage({ at: "failed", error: res.error });
+        setStage({ at: "failed", error: res.error, detail: res.detail });
         return;
       }
 
@@ -382,6 +382,11 @@ export default function ScanLabel({
               <>
                 <h2 className="font-serif text-xl font-semibold">{tr("scanFailed")}</h2>
                 <p className="mt-2 text-sm text-muted">{errorText(stage.error, tr)}</p>
+                {stage.detail && (
+                  <p className="mt-1 break-words font-mono text-[0.7rem] text-muted/80">
+                    {stage.detail}
+                  </p>
+                )}
                 <Tips tr={tr} />
                 <div className="mt-5 flex gap-2">
                   <button className="btn btn-primary" onClick={() => openPicker("photos")}>

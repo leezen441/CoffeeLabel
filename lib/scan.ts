@@ -73,7 +73,7 @@ export async function scanLabelInput(input: {
   hints: string[];
 }): Promise<
   | { ok: true; result: ScanResult; provider: ScanProvider }
-  | { ok: false; error: ScanError }
+  | { ok: false; error: ScanError; detail?: string }
 > {
   let res: Response;
   try {
@@ -91,11 +91,9 @@ export async function scanLabelInput(input: {
   }
   const body: unknown = await res.json().catch(() => null);
   if (!res.ok) {
-    const error =
-      body && typeof body === "object" && "error" in body
-        ? (body as { error: string }).error
-        : "failed";
-    return { ok: false, error: error as ScanError };
+    const obj = body && typeof body === "object" ? (body as { error?: string; detail?: string }) : null;
+    const error = obj?.error ?? "failed";
+    return { ok: false, error: error as ScanError, detail: obj?.detail };
   }
   const parsed = body as { label?: ScanResult; provider?: ScanProvider };
   return parsed?.label
