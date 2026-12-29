@@ -80,21 +80,27 @@ async function discoverGeminiFlashModels(apiKey: string): Promise<string[]> {
   try {
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
+      { signal: AbortSignal.timeout(8_000) },
     );
     if (!res.ok) return [];
     const body = (await res.json()) as {
       models?: { name?: string; supportedGenerationMethods?: string[] }[];
     };
-    return (body.models ?? [])
+    const all = (body.models ?? [])
       .filter(
         (m) =>
           m.name &&
-          /gemini.*flash/i.test(m.name) &&
-          !/audio|tts|image-generation|live/i.test(m.name) &&
+          /gemini/i.test(m.name) &&
+          !/audio|tts|image-generation|live|embedding|aqa|robotics|computer-use|deep-research/i.test(
+            m.name,
+          ) &&
           m.supportedGenerationMethods?.includes("generateContent"),
       )
-      .map((m) => m.name!.replace(/^models\//, ""))
-      .reverse();
+      .map((m) => m.name!.replace(/^models\//, ""));
+    // Prefer flash and flash-lite models first (fastest & highest free-tier quota).
+    const flash = all.filter((n) => /flash/i.test(n)).reverse();
+    const rest = all.filter((n) => !/flash/i.test(n)).reverse();
+    return [...flash, ...rest];
   } catch {
     return [];
   }
@@ -109,19 +115,30 @@ async function callGeminiModel(
     model,
   )}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-      contents,
-      generationConfig: {
-        temperature: 0.1,
-        responseMimeType: "application/json",
-        responseSchema: GEMINI_RESPONSE_SCHEMA,
-      },
-    }),
-  });
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(15_000),
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+        contents,
+        generationConfig: {
+          temperature: 0.1,
+          responseMimeType: "application/json",
+          responseSchema: GEMINI_RESPONSE_SCHEMA,
+        },
+      }),
+    });
+  } catch {
+    return {
+      ok: false,
+      error: "failed",
+      status: 502,
+      detail: `Gemini timeout (${model})`,
+    };
+  }
 
   if (!res.ok) {
     const errText = await res.text().catch(() => "");
@@ -194,7 +211,12 @@ async function scanWithGemini(
 
   const tried = new Set<string>();
   const initial = Array.from(
-    new Set([GEMINI_MODEL, "gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-2.0-flash"]),
+    new Set([
+      GEMINI_MODEL,
+      "gemini-flash-latest",
+      "gemini-flash-lite-latest",
+      "gemini-2.5-flash-lite",
+    ]),
   );
   let lastError: ProviderOutcome = { ok: false, error: "failed", status: 502 };
 
@@ -205,15 +227,18 @@ async function scanWithGemini(
     lastError = out;
   }
 
-  // If the hardcoded models were retired/404, ask the API which Flash models exist.
+  // If the default models are retired (404) or overloaded (503), try other
+  // available models returned by the API.
   const discovered = await discoverGeminiFlashModels(apiKey);
+  let extraTries = 0;
   for (const model of discovered) {
     if (tried.has(model)) continue;
     tried.add(model);
     const out = await callGeminiModel(apiKey, model, contents);
     if (out.ok || out.error === "bad-key" || out.error === "refused") return out;
     lastError = out;
-    if (tried.size >= 6) break;
+    extraTries += 1;
+    if (extraTries >= 6) break;
   }
 
   return lastError;
