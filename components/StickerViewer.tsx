@@ -5,11 +5,11 @@ import Link from "next/link";
 import { useBackClosesSheet } from "./BackToHome";
 import { makeT, useLang } from "@/lib/i18n";
 import Sticker from "./Sticker";
+import SaveImageSheet from "./SaveImageSheet";
 import {
   canCopyImages,
   copyPngToClipboard,
   exactFor,
-  saveStickerImage,
   stickerToPng,
 } from "@/lib/saveImage";
 import { type CoffeeLabel, labelSize, labelTitle } from "@/lib/types";
@@ -54,7 +54,7 @@ export default function StickerViewer({
   const moved = useRef(false);
   /** mirrors the gesture refs for rendering — the transition is off mid-gesture */
   const [dragging, setDragging] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [savingNode, setSavingNode] = useState<HTMLElement | null>(null);
   const [copied, setCopied] = useState(false);
   const exportRef = useRef<HTMLDivElement>(null);
 
@@ -70,19 +70,12 @@ export default function StickerViewer({
       .catch(() => alert(tr("copyFailed")));
   }
 
-  async function saveImage() {
+  function saveImage() {
     // Export the offscreen copy, not what's on screen: a saved image is an
     // artefact like a print, so it drops the live rest bar and "Nd rested".
     const node = exportRef.current?.firstElementChild as HTMLElement | null;
     if (!node) return;
-    setSaving(true);
-    try {
-      await saveStickerImage(node, labelTitle(label), exactFor(label, labelSize(label)));
-    } catch (err) {
-      alert(`Could not save the image: ${String(err)}`);
-    } finally {
-      setSaving(false);
-    }
+    setSavingNode(node);
   }
 
   const size = labelSize(label);
@@ -303,10 +296,9 @@ export default function StickerViewer({
 
         <button
           onClick={saveImage}
-          disabled={saving}
-          className="rounded-lg bg-white/10 px-3 py-2 text-xs font-semibold hover:bg-white/20 disabled:opacity-50"
+          className="rounded-lg bg-white/10 px-3 py-2 text-xs font-semibold hover:bg-white/20"
         >
-          {saving ? tr("rendering") : tr("saveImage")}
+          {tr("saveImage")}
         </button>
         {canCopyImages() && (
           <button
@@ -396,6 +388,15 @@ export default function StickerViewer({
       >
         <Sticker label={label} qrUrl={qrUrl} live={false} variant="beans" />
       </div>
+
+      {savingNode && (
+        <SaveImageSheet
+          node={savingNode}
+          name={labelTitle(label)}
+          exact={exactFor(label, labelSize(label, "beans"))}
+          onClose={() => setSavingNode(null)}
+        />
+      )}
     </div>
   );
 }

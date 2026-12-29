@@ -69,7 +69,7 @@ export const noCallout: React.CSSProperties = {
 type Shot =
   | { state: "making" }
   | { state: "ready"; url: string; blob: Blob }
-  | { state: "failed" };
+  | { state: "failed"; reason?: string };
 
 /**
  * Turns a rendered sticker into a picture and offers to save it. The sheet
@@ -94,23 +94,31 @@ export default function SaveImageSheet({
   const [shot, setShot] = useState<Shot>({ state: "making" });
   const dismiss = useBackClosesSheet(onClose);
 
+  const exactW = exact?.mm.w;
+  const exactH = exact?.mm.h;
+  const exactDpi = exact?.dpi;
+
   useEffect(() => {
     let live = true;
     let url = "";
+    const spec =
+      exactW && exactH && exactDpi
+        ? { mm: { w: exactW, h: exactH }, dpi: exactDpi }
+        : undefined;
     // The same renderer as Save image in the viewer and on the print page.
-    stickerToPng(node, 4, exact)
+    stickerToPng(node, 4, spec)
       .then((blob) => {
         url = URL.createObjectURL(blob);
         if (live) setShot({ state: "ready", url, blob });
       })
-      .catch(() => {
-        if (live) setShot({ state: "failed" });
+      .catch((err) => {
+        if (live) setShot({ state: "failed", reason: err instanceof Error ? err.message : String(err) });
       });
     return () => {
       live = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [node, exact]);
+  }, [node, exactW, exactH, exactDpi]);
 
   const [copied, setCopied] = useState(false);
   const copy = () => {
@@ -153,7 +161,12 @@ export default function SaveImageSheet({
             <p className="text-sm text-muted">{tr("makingImage")}</p>
           )}
           {shot.state === "failed" && (
-            <p className="text-sm text-muted">{tr("imageFailed")}</p>
+            <div className="text-center">
+              <p className="text-sm text-muted">{tr("imageFailed")}</p>
+              {shot.reason && (
+                <p className="mt-1 text-xs text-muted/70">{shot.reason}</p>
+              )}
+            </div>
           )}
           {shot.state === "ready" && (
             // eslint-disable-next-line @next/next/no-img-element -- a blob URL made on the spot

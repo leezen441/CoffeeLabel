@@ -23,10 +23,32 @@ function slug(name: string): string {
   );
 }
 
+/** Collect `:root` variables plus every `.cl-*` rule, recursing into `@layer` blocks. */
+function collectRules(rules: CSSRuleList, keep: RegExp, out: string[]): void {
+  for (const rule of Array.from(rules)) {
+    if (rule instanceof CSSStyleRule) {
+      if (keep.test(rule.selectorText)) out.push(rule.cssText);
+    } else if (
+      typeof CSSMediaRule !== "undefined" &&
+      rule instanceof CSSMediaRule
+    ) {
+      // Skip print-only overrides (like page margins / hidden UI) when rasterising.
+      if (rule.conditionText?.includes("print")) continue;
+      collectRules(rule.cssRules, keep, out);
+    } else if ("cssRules" in rule && (rule as CSSGroupingRule).cssRules) {
+      // Tailwind v4 puts `:root` and base resets inside `@layer` blocks.
+      collectRules((rule as CSSGroupingRule).cssRules, keep, out);
+    }
+  }
+}
+
 /** `:root` variables plus every `.cl-*` rule — everything the sticker needs. */
 function stickerCss(): string {
   const keep = /(^|[\s,>])(:root|html|body|\.cl-)/;
-  const out: string[] = [];
+  const out: string[] = [
+    "*, *::before, *::after { box-sizing: border-box; }",
+    "html, body { margin: 0; padding: 0; }",
+  ];
   for (const sheet of Array.from(document.styleSheets)) {
     let rules: CSSRuleList;
     try {
@@ -34,22 +56,22 @@ function stickerCss(): string {
     } catch {
       continue; // cross-origin sheet, nothing readable
     }
-    for (const rule of Array.from(rules)) {
-      if (rule instanceof CSSStyleRule && keep.test(rule.selectorText)) {
-        out.push(rule.cssText);
-      }
-    }
+    collectRules(rules, keep, out);
   }
-  return out.join("\n");
+  return out.join("\n").replace(/\]\]>/g, "]]]]><![CDATA[>");
 }
 
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error("The label image could not be rasterised"));
-    img.src = src;
+async function loadImage(src: string): Promise<HTMLImageElement> {
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error("The label image could not be rasterised"));
+    el.src = src;
   });
+  if (typeof img.decode === "function") {
+    await img.decode().catch(() => {});
+  }
+  return img;
 }
 
 export async function stickerToPng(
@@ -79,9 +101,9 @@ export async function stickerToPng(
   const css = stickerCss();
 
   const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">` +
     `<foreignObject x="0" y="0" width="100%" height="100%">` +
-    `<div xmlns="http://www.w3.org/1999/xhtml">` +
+    `<div xmlns="http://www.w3.org/1999/xhtml" style="width:${width}px;height:${height}px;margin:0;padding:0;">` +
     `<style>/*<![CDATA[*/${css}/*]]>*/</style>` +
     serialized +
     `</div></foreignObject></svg>`;
@@ -179,7 +201,11 @@ export async function deliverPng(blob: Blob, coffeeName: string): Promise<SaveRe
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;
+  a.rel = "noopener";
+  a.style.display = "none";
+  document.body.appendChild(a);
   a.click();
+  document.body.removeChild(a);
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
   return "downloaded";
 }

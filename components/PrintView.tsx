@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Sticker from "./Sticker";
+import SaveImageSheet from "./SaveImageSheet";
 import LangToggle from "./LangToggle";
 import { type MsgKey, makeT, sizeHint, sizeName, useLang } from "@/lib/i18n";
 import * as store from "@/lib/store";
@@ -10,7 +11,6 @@ import {
   canCopyImages,
   copyPngToClipboard,
   exactFor,
-  saveStickerImage,
   stickerToPng,
 } from "@/lib/saveImage";
 import { useOrigin } from "@/lib/useOrigin";
@@ -68,7 +68,7 @@ export default function PrintView({ id }: { id: string }) {
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** an unscaled, guide-free copy of the sticker, rendered only for PNG export */
   const exportRef = useRef<HTMLDivElement>(null);
-  const [saving, setSaving] = useState(false);
+  const [savingNode, setSavingNode] = useState<HTMLElement | null>(null);
   const [copied, setCopied] = useState(false);
 
   function copyImage() {
@@ -85,25 +85,13 @@ export default function PrintView({ id }: { id: string }) {
       .catch(() => alert(tr("copyFailed")));
   }
 
-  async function saveImage() {
+  function saveImage() {
     const node = exportRef.current?.firstElementChild as HTMLElement | null;
     if (!node || !label) return;
-    setSaving(true);
-    try {
-      const how = await saveStickerImage(
-        node,
-        labelTitle(label),
-        exactFor(label, labelSize(label, which)),
-      );
-      if (how === "downloaded") {
-        // On a phone the share sheet handles it; on desktop say where it went.
-        console.info("Label saved as PNG");
-      }
-    } catch (err) {
-      alert(`${tr("saveImageFailed")} ${String(err)}`);
-    } finally {
-      setSaving(false);
-    }
+    // Open the preview sheet so the PNG is ready before the user taps Save:
+    // on iOS/mobile, awaiting rasterisation inside the click expires the user
+    // gesture needed by navigator.share(), and the sheet also allows press-and-hold.
+    setSavingNode(node);
   }
 
   useEffect(() => {
@@ -387,8 +375,8 @@ export default function PrintView({ id }: { id: string }) {
             {tr("printTitle")} · {labelTitle(label)}
           </h1>
           <LangToggle />
-          <button className="btn" onClick={saveImage} disabled={saving}>
-            {saving ? tr("rendering") : tr("saveImage")}
+          <button className="btn" onClick={saveImage}>
+            {tr("saveImage")}
           </button>
           {canCopyImages() && (
             <button className="btn" onClick={copyImage}>
@@ -650,6 +638,15 @@ export default function PrintView({ id }: { id: string }) {
           </div>
         </div>
       </div>
+
+      {savingNode && (
+        <SaveImageSheet
+          node={savingNode}
+          name={labelTitle(label)}
+          exact={exactFor(label, labelSize(label, sheetsPerCopy[0] ?? "beans"))}
+          onClose={() => setSavingNode(null)}
+        />
+      )}
     </div>
   );
 }
