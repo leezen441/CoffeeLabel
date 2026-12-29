@@ -6,23 +6,34 @@ export type StorageMode = "cloud" | "local";
 
 const LS_KEY = "coffee-labels/v1";
 const LS_GROUPS = "coffee-groups/v1";
+const LS_CLOUD_CACHE = "bean-label/cloud-cache/v1";
+
+type LibrarySnapshot = {
+  labels: CoffeeLabel[];
+  groups: LabelGroup[];
+};
 
 let modePromise: Promise<StorageMode> | null = null;
+
+/** Synchronous hint written onto <html> by RootLayout, or null if unknown. */
+export function storageModeHint(): StorageMode | null {
+  if (typeof document === "undefined") return null;
+  const written = document.documentElement.dataset.storage;
+  return written === "cloud" || written === "local" ? written : null;
+}
 
 /** Cloud when a Postgres URL is configured on the server, otherwise localStorage. */
 export function storageMode(): Promise<StorageMode> {
   if (!modePromise) {
     // The root layout writes the answer onto <html> as it renders. Asking the
     // server instead cost a full round trip before every first load of data.
-    const written =
-      typeof document === "undefined" ? undefined : document.documentElement.dataset.storage;
-    modePromise =
-      written === "cloud" || written === "local"
-        ? Promise.resolve(written)
-        : fetch("/api/status")
-            .then((r) => (r.ok ? r.json() : { configured: false }))
-            .then((j) => (j.configured ? "cloud" : "local") as StorageMode)
-            .catch(() => "local" as StorageMode);
+    const written = storageModeHint();
+    modePromise = written
+      ? Promise.resolve(written)
+      : fetch("/api/status")
+          .then((r) => (r.ok ? r.json() : { configured: false }))
+          .then((j) => (j.configured ? "cloud" : "local") as StorageMode)
+          .catch(() => "local" as StorageMode);
   }
   return modePromise;
 }
@@ -37,6 +48,52 @@ const seen = new Map<string, CoffeeLabel>();
 function remember(label: CoffeeLabel): CoffeeLabel {
   if (typeof window !== "undefined") seen.set(label.id, label);
   return label;
+}
+
+function readCloudCache(): LibrarySnapshot | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(LS_CLOUD_CACHE);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<LibrarySnapshot>;
+    if (!Array.isArray(parsed.labels) || !Array.isArray(parsed.groups)) return null;
+    return {
+      labels: parsed.labels.map((l) => remember(normalizeLabel(l))),
+      groups: parsed.groups,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeCloudCache(patch: Partial<LibrarySnapshot>): void {
+  if (typeof window === "undefined") return;
+  try {
+    const prev = readCloudCache() ?? { labels: [], groups: [] };
+    const next: LibrarySnapshot = {
+      labels: patch.labels ?? prev.labels,
+      groups: patch.groups ?? prev.groups,
+    };
+    window.localStorage.setItem(LS_CLOUD_CACHE, JSON.stringify(next));
+  } catch {
+    // Quota exceeded or private mode — ignore; network remains source of truth.
+  }
+}
+
+/**
+ * Synchronous snapshot of the library for instant first paint (stale-while-
+ * revalidate). Also seeds `seen` so tapping a card right away opens `/b/[id]`
+ * or `/editor/[id]` without waiting on the network.
+ */
+export function cachedLibrary(): LibrarySnapshot | null {
+  if (typeof window === "undefined") return null;
+  if (storageModeHint() === "local") {
+    return {
+      labels: sortByUpdated(readLocal()).map(remember),
+      groups: readLocalGroups(),
+    };
+  }
+  return readCloudCache();
 }
 
 /** The label as this tab last saw it, or null. Never touches the network. */
@@ -71,12 +128,36 @@ function sortByUpdated(labels: CoffeeLabel[]): CoffeeLabel[] {
   });
 }
 
+export async function listLibrary(): Promise<LibrarySnapshot & { mode: StorageMode }> {
+  const mode = await storageMode();
+  if (mode === "cloud") {
+    const res = await fetch("/api/library", { cache: "no-store" });
+    if (res.ok) {
+      const data = (await res.json()) as {
+        labels: CoffeeLabel[];
+        groups: LabelGroup[];
+      };
+      const labels = data.labels.map((l) => remember(normalizeLabel(l)));
+      const groups = data.groups;
+      writeCloudCache({ labels, groups });
+      return { labels, groups, mode };
+    }
+  }
+  return {
+    labels: sortByUpdated(readLocal()).map(remember),
+    groups: readLocalGroups(),
+    mode,
+  };
+}
+
 export async function listLabels(): Promise<CoffeeLabel[]> {
   if ((await storageMode()) === "cloud") {
     const res = await fetch("/api/labels", { cache: "no-store" });
     if (res.ok) {
       const { labels } = await res.json();
-      return (labels as CoffeeLabel[]).map((l) => remember(normalizeLabel(l)));
+      const list = (labels as CoffeeLabel[]).map((l) => remember(normalizeLabel(l)));
+      writeCloudCache({ labels: list });
+      return list;
     }
   }
   return sortByUpdated(readLocal()).map(remember);
@@ -108,7 +189,13 @@ export async function saveLabel(label: CoffeeLabel): Promise<CoffeeLabel> {
     });
     if (res.ok) {
       const { label: saved } = await res.json();
-      return remember(normalizeLabel(saved));
+      const normalized = remember(normalizeLabel(saved));
+      const cached = readCloudCache();
+      if (cached) {
+        const rest = cached.labels.filter((l) => l.id !== normalized.id);
+        writeCloudCache({ labels: sortByUpdated([normalized, ...rest]) });
+      }
+      return normalized;
     }
     throw new Error(`Save failed (${res.status})`);
   }
@@ -122,7 +209,13 @@ export async function deleteLabel(id: string): Promise<void> {
   forgetScan(id);
   if ((await storageMode()) === "cloud") {
     const res = await fetch(`/api/labels/${id}`, { method: "DELETE" });
-    if (res.ok) return;
+    if (res.ok) {
+      const cached = readCloudCache();
+      if (cached) {
+        writeCloudCache({ labels: cached.labels.filter((l) => l.id !== id) });
+      }
+      return;
+    }
     throw new Error(`Delete failed (${res.status})`);
   }
   writeLocal(readLocal().filter((l) => l.id !== id));
@@ -149,7 +242,11 @@ function writeLocalGroups(groups: LabelGroup[]): void {
 export async function listGroups(): Promise<LabelGroup[]> {
   if ((await storageMode()) === "cloud") {
     const res = await fetch("/api/groups", { cache: "no-store" });
-    if (res.ok) return (await res.json()).groups as LabelGroup[];
+    if (res.ok) {
+      const groups = (await res.json()).groups as LabelGroup[];
+      writeCloudCache({ groups });
+      return groups;
+    }
   }
   return readLocalGroups();
 }
@@ -161,7 +258,18 @@ export async function saveGroup(group: LabelGroup): Promise<LabelGroup> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(group),
     });
-    if (res.ok) return (await res.json()).group as LabelGroup;
+    if (res.ok) {
+      const saved = (await res.json()).group as LabelGroup;
+      const cached = readCloudCache();
+      if (cached) {
+        const all = [...cached.groups];
+        const at = all.findIndex((g) => g.id === saved.id);
+        if (at >= 0) all[at] = saved;
+        else all.push(saved);
+        writeCloudCache({ groups: all });
+      }
+      return saved;
+    }
     throw new Error(`Save group failed (${res.status})`);
   }
   // Replaced where it already sits, so renaming one does not send its chip
@@ -178,7 +286,16 @@ export async function saveGroup(group: LabelGroup): Promise<LabelGroup> {
 export async function deleteGroup(id: string): Promise<void> {
   if ((await storageMode()) === "cloud") {
     const res = await fetch(`/api/groups/${id}`, { method: "DELETE" });
-    if (res.ok) return;
+    if (res.ok) {
+      const cached = readCloudCache();
+      if (cached) {
+        writeCloudCache({
+          groups: cached.groups.filter((g) => g.id !== id),
+          labels: cached.labels.map((l) => (l.groupId === id ? { ...l, groupId: "" } : l)),
+        });
+      }
+      return;
+    }
     throw new Error(`Delete group failed (${res.status})`);
   }
   writeLocalGroups(readLocalGroups().filter((g) => g.id !== id));

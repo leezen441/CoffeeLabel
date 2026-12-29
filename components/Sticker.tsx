@@ -31,6 +31,9 @@ import {
 
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
+/** Cache rendered QR data URLs so library cards and re-renders don't regenerate them. */
+const qrCache = new Map<string, string>();
+
 /**
  * Bounds for the auto-fit scale. The upper bound stops a nearly-empty label
  * from blowing its few words up to fill the whole sticker.
@@ -222,7 +225,6 @@ export default function Sticker({
 }) {
   const frameRef = useRef<HTMLDivElement>(null);
   const fitRef = useRef<HTMLDivElement>(null);
-  const [qr, setQr] = useState<string>("");
 
   const layout = label.layout;
   /**
@@ -241,13 +243,18 @@ export default function Sticker({
    * origin and the tasting notes.
    */
   const theme: Palette = mono ? MONO_PALETTE : paletteFor(label);
+  const qrKey = label.showQr && qrUrl ? `${qrUrl}|${theme.ink}` : "";
+  const [qrState, setQrState] = useState<{ key: string; url: string }>({ key: "", url: "" });
+  const qr = qrKey
+    ? (qrCache.get(qrKey) ?? (qrState.key === qrKey ? qrState.url : ""))
+    : "";
   const size = labelSize(label, variant);
   const roast = ROAST_LEVELS[label.roastLevel] ?? ROAST_LEVELS[3];
   const brewOnly = variant === "brew";
   const beansOnly = variant === "beans";
 
   useEffect(() => {
-    if (!label.showQr || !qrUrl) return;
+    if (!qrKey || !qrUrl || qrCache.has(qrKey)) return;
     let cancelled = false;
     QRCode.toDataURL(qrUrl, {
       margin: 0,
@@ -256,13 +263,14 @@ export default function Sticker({
       color: { dark: theme.ink, light: "#0000" },
     })
       .then((url) => {
-        if (!cancelled) setQr(url);
+        qrCache.set(qrKey, url);
+        if (!cancelled) setQrState({ key: qrKey, url });
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [label.showQr, qrUrl, theme.ink]);
+  }, [qrKey, qrUrl, theme.ink]);
 
   /**
    * Scale the content block so it exactly fills the sticker — shrinking when

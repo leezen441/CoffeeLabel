@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import StickerScaler from "@/components/StickerScaler";
@@ -23,10 +23,81 @@ import {
   REST_STATUS_META,
   ROAST_LEVELS,
   emptyGroup,
+  labelSize,
   labelTitle,
   restStatus,
   uid,
 } from "@/lib/types";
+
+const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+/**
+ * Defers mounting off-screen <StickerScaler> thumbnails until the card is
+ * within 300px of the viewport. Avoids running dozens of synchronous layout
+ * measurement loops and QR generations on initial library load.
+ */
+function LazySticker({
+  label,
+  qrUrl,
+  eager,
+}: {
+  label: CoffeeLabel;
+  qrUrl?: string;
+  eager: boolean;
+}) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(eager);
+
+  useEffect(() => {
+    if (visible) return;
+    const el = hostRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setVisible(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisible(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "300px 0px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [visible]);
+
+  if (visible) {
+    return (
+      <StickerScaler
+        label={label}
+        preview
+        // The card is about the bag; the recipe has its own sticker.
+        variant="beans"
+        // Fill the card whatever the label's real size. Capped at
+        // real size, a 50 x 30 mm sticker sat in the corner of the
+        // card with a third of the width blank beside it, too small
+        // to read — and the card is a thumbnail, not a proof.
+        maxScale={Infinity}
+        qrUrl={qrUrl}
+      />
+    );
+  }
+
+  const size = labelSize(label, "beans");
+  return (
+    <div
+      ref={hostRef}
+      style={{ aspectRatio: `${size.w} / ${size.h}` }}
+      className="flex w-full items-center justify-center rounded-[2px] border border-line/60 bg-bg/50 px-4 text-center"
+    >
+      <span className="truncate font-serif text-sm text-muted/80">
+        {labelTitle(label)}
+      </span>
+    </div>
+  );
+}
 
 /** Sentinel for the "labels with no group" chip. */
 const UNGROUPED = "__ungrouped__";
@@ -54,17 +125,25 @@ export default function LibraryPage() {
 
   const refresh = useCallback(
     () =>
-      Promise.all([
-        store.listLabels(),
-        store.listGroups(),
-        store.storageMode(),
-      ]).then(([list, gs, m]) => {
+      store.listLibrary().then(({ labels: list, groups: gs, mode: m }) => {
         setLabels(list);
         setGroups(gs);
         setMode(m);
       }),
     [],
   );
+
+  // Paint the last known library synchronously before the first frame so
+  // opening the app shows labels immediately while the server sync runs.
+  useIsoLayoutEffect(() => {
+    const snap = store.cachedLibrary();
+    const hint = store.storageModeHint();
+    if (hint) setMode(hint);
+    if (snap) {
+      setLabels(snap.labels);
+      setGroups(snap.groups);
+    }
+  }, []);
 
   useEffect(() => {
     void refresh();
@@ -560,7 +639,7 @@ export default function LibraryPage() {
 
         {labels && labels.length > 0 && (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {filtered.map((label) => {
+            {filtered.map((label, index) => {
               const rest = restStatus(label);
               const restMeta =
                 rest.status === "unknown" ? null : REST_STATUS_META[rest.status];
@@ -575,16 +654,9 @@ export default function LibraryPage() {
                 restMeta ? "pt-11" : "pt-4"
               } pb-4 pl-4 pr-2 text-left`;
               const thumb = (
-                <StickerScaler
+                <LazySticker
                   label={label}
-                  preview
-                  // The card is about the bag; the recipe has its own sticker.
-                  variant="beans"
-                  // Fill the card whatever the label's real size. Capped at
-                  // real size, a 50 x 30 mm sticker sat in the corner of the
-                  // card with a third of the width blank beside it, too small
-                  // to read — and the card is a thumbnail, not a proof.
-                  maxScale={Infinity}
+                  eager={index < 6}
                   qrUrl={origin ? `${origin}/b/${label.id}` : undefined}
                 />
               );
@@ -601,15 +673,10 @@ export default function LibraryPage() {
                 {/* The biggest thing on the card leads to what you open it
                     for: the recipe, once there is one. Until then there is
                     nothing to brew, so it still opens the sticker large. */}
-                {/* `prefetch` on this card's links: dynamic routes are not warmed
-                    by default, so each tap used to wait on the server before the
-                    page could start. Their server side is an empty shell (the
-                    data comes from the store), so warming them is cheap and can
-                    never show a stale recipe. */}
                 {hasMethods ? (
                   <Link
                     href={`/b/${label.id}`}
-                    prefetch
+                    prefetch={false}
                     className={thumbCls}
                     aria-label={`Brew guide for ${labelTitle(label)}`}
                   >
@@ -633,7 +700,7 @@ export default function LibraryPage() {
                       <Link
                         key={b.id}
                         href={`/b/${label.id}?brew=${b.id}`}
-                        prefetch
+                        prefetch={false}
                         className="max-w-full truncate rounded-full border border-line bg-card px-3 py-1 text-xs font-semibold text-muted transition hover:border-brand hover:text-brand"
                       >
                         {b.name.trim()}
@@ -678,7 +745,7 @@ export default function LibraryPage() {
                   </button>
                   <Link
                     href={`/print/${label.id}`}
-                    prefetch
+                    prefetch={false}
                     title={tr("printStickers")}
                     aria-label={`Print ${labelTitle(label)}`}
                     className={ACTION_CLS}
@@ -687,7 +754,7 @@ export default function LibraryPage() {
                   </Link>
                   <Link
                     href={`/editor/${label.id}`}
-                    prefetch
+                    prefetch={false}
                     title={tr("edit")}
                     aria-label={`Edit ${labelTitle(label)}`}
                     className={ACTION_CLS}
