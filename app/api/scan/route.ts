@@ -1,105 +1,285 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
-import { SYSTEM_PROMPT, ScanSchema, exampleTurns } from "@/lib/scanRules";
+import {
+  GEMINI_RESPONSE_SCHEMA,
+  SYSTEM_PROMPT,
+  ScanSchema,
+  type ScanResult,
+  exampleTurns,
+} from "@/lib/scanRules";
 
 export const dynamic = "force-dynamic";
 /** A photo takes a few seconds to read; the Vercel default is shorter. */
 export const maxDuration = 60;
 
-/**
- * Haiku reads these labels well enough and costs a fraction of a baht a photo.
- * Set SCAN_MODEL to claude-opus-5-5 if handwriting or dim tins start coming
- * back wrong — nothing else has to change.
- */
-const MODEL = process.env.SCAN_MODEL || "claude-haiku-5-5";
+const ANTHROPIC_MODEL = process.env.SCAN_MODEL || "claude-haiku-4-5";
+const GEMINI_MODEL = process.env.GEMINI_SCAN_MODEL || "gemini-2.5-flash";
 
 const MEDIA = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
 type Media = (typeof MEDIA)[number];
 
+type ParsedImage = { mediaType: Media; data: string };
+
+const MAX_IMAGES = 4;
+const MAX_IMAGE_BASE64 = 4_000_000;
+const MAX_TEXT_CHARS = 12_000;
+
+function parseDataUrl(raw: unknown): ParsedImage | "too-large" | "bad-image" {
+  if (typeof raw !== "string") return "bad-image";
+  const match = /^data:([^;,]+);base64,([A-Za-z0-9+/=]+)$/.exec(raw);
+  if (!match || !MEDIA.includes(match[1] as Media)) return "bad-image";
+  if (match[2].length > MAX_IMAGE_BASE64) return "too-large";
+  return { mediaType: match[1] as Media, data: match[2] };
+}
+
+function normalizeResult(raw: Partial<ScanResult>): ScanResult {
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+  const str = (v: unknown) => (typeof v === "string" ? v : "");
+  const arr = (v: unknown) =>
+    Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  return {
+    roaster: str(raw.roaster),
+    coffeeName: str(raw.coffeeName),
+    variety: str(raw.variety),
+    origin: str(raw.origin),
+    processes: arr(raw.processes),
+    altitude: str(raw.altitude),
+    roastLevel: num(raw.roastLevel),
+    roastDate: str(raw.roastDate),
+    netWeight: str(raw.netWeight),
+    tastingNotes: arr(raw.tastingNotes),
+    restFrom: num(raw.restFrom),
+    restTo: num(raw.restTo),
+    unsure: arr(raw.unsure),
+  };
+}
+
+function buildInstruction(hasImages: boolean, text: string, corrections: string): string {
+  const parts: string[] = [];
+  if (hasImages && text) {
+    parts.push("Read these coffee bag photo(s) together with the pasted text below into the fields.");
+  } else if (hasImages) {
+    parts.push("Read these coffee bag photo(s) into the fields.");
+  } else {
+    parts.push("Extract the coffee label fields from this pasted text.");
+  }
+  if (text) {
+    parts.push(`\nPasted text:\n${text}`);
+  }
+  if (corrections) {
+    parts.push(corrections);
+  }
+  return parts.join("\n");
+}
+
+type ProviderOutcome =
+  | { ok: true; label: ScanResult; provider: "gemini" | "claude" }
+  | { ok: false; error: string; status: number };
+
+async function scanWithGemini(
+  apiKey: string,
+  images: ParsedImage[],
+  instruction: string,
+): Promise<ProviderOutcome> {
+  const contents = [
+    ...exampleTurns().map((t) => ({
+      role: t.role === "assistant" ? "model" : "user",
+      parts: [{ text: t.content }],
+    })),
+    {
+      role: "user",
+      parts: [
+        ...images.map((img) => ({
+          inline_data: { mime_type: img.mediaType, data: img.data },
+        })),
+        { text: instruction },
+      ],
+    },
+  ];
+
+  const models = Array.from(new Set([GEMINI_MODEL, "gemini-2.5-flash-lite"]));
+  let lastError: ProviderOutcome = { ok: false, error: "failed", status: 502 };
+
+  for (const model of models) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      model,
+    )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+        contents,
+        generationConfig: {
+          temperature: 0.1,
+          responseMimeType: "application/json",
+          responseSchema: GEMINI_RESPONSE_SCHEMA,
+        },
+      }),
+    });
+
+    if (res.status === 400 || res.status === 401 || res.status === 403) {
+      const text = await res.text().catch(() => "");
+      if (/api key|permission|unauthenticated/i.test(text)) {
+        return { ok: false, error: "bad-key", status: 503 };
+      }
+      lastError = { ok: false, error: "failed", status: res.status };
+      continue;
+    }
+    if (res.status === 429) {
+      lastError = { ok: false, error: "rate-limited", status: 429 };
+      continue;
+    }
+    if (!res.ok) {
+      lastError = { ok: false, error: "failed", status: 502 };
+      continue;
+    }
+
+    const body = (await res.json()) as {
+      candidates?: {
+        finishReason?: string;
+        content?: { parts?: { text?: string }[] };
+      }[];
+    };
+    const candidate = body.candidates?.[0];
+    if (candidate?.finishReason === "SAFETY") {
+      return { ok: false, error: "refused", status: 422 };
+    }
+    const rawText = candidate?.content?.parts?.map((p) => p.text ?? "").join("").trim();
+    if (!rawText) {
+      return { ok: false, error: "unreadable", status: 422 };
+    }
+    try {
+      const parsed = JSON.parse(rawText) as Partial<ScanResult>;
+      return { ok: true, label: normalizeResult(parsed), provider: "gemini" };
+    } catch {
+      return { ok: false, error: "unreadable", status: 422 };
+    }
+  }
+
+  return lastError;
+}
+
+async function scanWithClaude(
+  images: ParsedImage[],
+  instruction: string,
+): Promise<ProviderOutcome> {
+  try {
+    const client = new Anthropic();
+    const userContent: Anthropic.MessageParam["content"] = [
+      ...images.map((img) => ({
+        type: "image" as const,
+        source: {
+          type: "base64" as const,
+          media_type: img.mediaType,
+          data: img.data,
+        },
+      })),
+      { type: "text" as const, text: instruction },
+    ];
+
+    const response = await client.messages.parse({
+      model: ANTHROPIC_MODEL,
+      max_tokens: 2000,
+      output_config: { format: zodOutputFormat(ScanSchema) },
+      system: [
+        {
+          type: "text",
+          text: SYSTEM_PROMPT,
+          cache_control: { type: "ephemeral" },
+        },
+      ],
+      messages: [
+        ...exampleTurns(),
+        { role: "user", content: userContent },
+      ],
+    });
+
+    if (response.stop_reason === "refusal") {
+      return { ok: false, error: "refused", status: 422 };
+    }
+    if (!response.parsed_output) {
+      return { ok: false, error: "unreadable", status: 422 };
+    }
+    return { ok: true, label: response.parsed_output, provider: "claude" };
+  } catch (err) {
+    if (err instanceof Anthropic.AuthenticationError) {
+      return { ok: false, error: "bad-key", status: 503 };
+    }
+    if (err instanceof Anthropic.RateLimitError) {
+      return { ok: false, error: "rate-limited", status: 429 };
+    }
+    return { ok: false, error: "failed", status: 502 };
+  }
+}
+
 export async function POST(request: Request) {
-  if (!process.env.ANTHROPIC_API_KEY) {
+  const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "";
+  const hasClaude = Boolean(process.env.ANTHROPIC_API_KEY);
+  if (!geminiKey && !hasClaude) {
     return Response.json({ error: "no-key" }, { status: 503 });
   }
 
-  let image: unknown;
-  let hints: unknown;
+  let body: { image?: unknown; images?: unknown; text?: unknown; hints?: unknown };
   try {
-    ({ image, hints } = await request.json());
+    body = await request.json();
   } catch {
     return Response.json({ error: "bad-request" }, { status: 400 });
   }
-  if (typeof image !== "string") {
+
+  const rawImages = Array.isArray(body.images)
+    ? body.images.slice(0, MAX_IMAGES)
+    : body.image !== undefined
+      ? [body.image]
+      : [];
+
+  const images: ParsedImage[] = [];
+  for (const raw of rawImages) {
+    const parsed = parseDataUrl(raw);
+    if (parsed === "too-large") {
+      return Response.json({ error: "too-large" }, { status: 413 });
+    }
+    if (parsed === "bad-image") {
+      return Response.json({ error: "bad-image" }, { status: 400 });
+    }
+    images.push(parsed);
+  }
+
+  const text =
+    typeof body.text === "string" ? body.text.trim().slice(0, MAX_TEXT_CHARS) : "";
+
+  if (images.length === 0 && !text) {
     return Response.json({ error: "bad-request" }, { status: 400 });
   }
 
-  // A data URL from the browser: "data:image/jpeg;base64,...."
-  const match = /^data:([^;,]+);base64,([A-Za-z0-9+/=]+)$/.exec(image);
-  if (!match || !MEDIA.includes(match[1] as Media)) {
-    return Response.json({ error: "bad-image" }, { status: 400 });
-  }
-  const [, mediaType, data] = match;
-
-  // ~4 MB of base64 is ~3 MB of photo, well past what the label needs.
-  if (data.length > 4_000_000) {
-    return Response.json({ error: "too-large" }, { status: 413 });
-  }
-
   const corrections =
-    Array.isArray(hints) && hints.length > 0
-      ? `\n\nThis person has corrected earlier scans. Apply the same reading here when it fits:\n${hints
+    Array.isArray(body.hints) && body.hints.length > 0
+      ? `\n\nThis person has corrected earlier scans. Apply the same reading here when it fits:\n${body.hints
           .filter((h): h is string => typeof h === "string")
           .slice(0, 20)
           .map((h) => `- ${h}`)
           .join("\n")}`
       : "";
 
-  try {
-    const client = new Anthropic();
-    const response = await client.messages.parse({
-      model: MODEL,
-      max_tokens: 2000,
-      // A short extraction; the depth goes into the rules, not the reasoning.
-      output_config: { effort: "low", format: zodOutputFormat(ScanSchema) },
-      system: [
-        {
-          type: "text",
-          text: SYSTEM_PROMPT,
-          // The rules and examples are the same on every scan.
-          cache_control: { type: "ephemeral" },
-        },
-      ],
-      messages: [
-        ...exampleTurns(),
-        {
-          role: "user",
-          content: [
-            { type: "image", source: { type: "base64", media_type: mediaType as Media, data } },
-            {
-              type: "text",
-              text: `Read this bag label into the fields.${corrections}`,
-            },
-          ],
-        },
-      ],
-    });
+  const instruction = buildInstruction(images.length > 0, text, corrections);
 
-    if (response.stop_reason === "refusal") {
-      return Response.json({ error: "refused" }, { status: 422 });
+  const preferClaude = process.env.SCAN_PROVIDER === "anthropic" && hasClaude;
+  const order: ("gemini" | "claude")[] = preferClaude
+    ? [...(hasClaude ? (["claude"] as const) : []), ...(geminiKey ? (["gemini"] as const) : [])]
+    : [...(geminiKey ? (["gemini"] as const) : []), ...(hasClaude ? (["claude"] as const) : [])];
+
+  let last: ProviderOutcome = { ok: false, error: "no-key", status: 503 };
+  for (const provider of order) {
+    const outcome =
+      provider === "gemini"
+        ? await scanWithGemini(geminiKey, images, instruction)
+        : await scanWithClaude(images, instruction);
+    if (outcome.ok) {
+      return Response.json({ label: outcome.label, provider: outcome.provider });
     }
-    if (!response.parsed_output) {
-      return Response.json({ error: "unreadable" }, { status: 422 });
-    }
-    return Response.json({ label: response.parsed_output });
-  } catch (err) {
-    if (err instanceof Anthropic.AuthenticationError) {
-      return Response.json({ error: "bad-key" }, { status: 503 });
-    }
-    if (err instanceof Anthropic.RateLimitError) {
-      return Response.json({ error: "rate-limited" }, { status: 429 });
-    }
-    if (err instanceof Anthropic.APIError) {
-      return Response.json({ error: "api", message: err.message }, { status: 502 });
-    }
-    return Response.json({ error: "unknown", message: String(err) }, { status: 500 });
+    last = outcome;
   }
+
+  return Response.json({ error: last.error }, { status: last.status });
 }

@@ -32,13 +32,10 @@ export const ScanSchema = z.object({
 
 export type ScanResult = z.infer<typeof ScanSchema>;
 
-export const SYSTEM_PROMPT = `You read photographs of coffee bags and turn the label into fields.
+export const SYSTEM_PROMPT = `You read coffee bag labels — from one or more photographs (for example front and back of the same bag, tin, or sticker) OR from pasted text copied from a roaster's shop listing/chat — and turn them into structured fields.
 
-The photo is of a real bag, tin or sticker, often taken in a hurry: rotated by
-90 or 180 degrees, curved around a tin, dim, or at an angle. Read it anyway —
-rotate it mentally. Never guess a value that is not on the label: leave the
-field empty instead, and name it in "unsure" if it is written there but you
-cannot make it out.
+Photos may be rotated by 90 or 180 degrees, curved around a tin, dim, or at an angle. Read them anyway — rotate mentally, and combine information across all photos into a single label (e.g. name & notes on the front, roast date & weight on the back).
+Never guess a value that is not present: leave the field empty instead, and name it in "unsure" if it is written there but you cannot make it out.
 
 FIELDS
 
@@ -49,29 +46,30 @@ FIELDS
 - origin — country, and region or farm when given, as one line:
   "Nan, Thailand", "Nyeri, Kenya", "Thailand Huay Krai, Khun Lao, Rom Yen".
 - variety — the cultivar(s): "Caturra, Bourbon, Sidra", "SL28, SL34",
-  "Arusha, Typica". A label may call it Varietal or Variety. It is NOT the
-  process and NOT the region.
+  "Arusha, Typica". A label may call it Varietal, Variety, or สายพันธุ์. It is NOT
+  the process and NOT the region.
 - processes — one entry per process named: ["Washed"], ["Natural"],
   ["Double Anaerobic Honey"], ["Special Process"]. Keep the roaster's own
   wording; do not split "Double Anaerobic Honey" into separate entries.
 - altitude — as printed, including the unit: "1,700 - 1,800 masl",
   "1500 - 1850 meters", "1400-1600 masl".
-- roastLevel — 1 light, 2 light-medium, 3 medium, 4 medium-dark, 5 dark.
+- roastLevel — 1 light (คั่วอ่อน), 2 light-medium (คั่วกลางอ่อน),
+  3 medium (คั่วกลาง), 4 medium-dark (คั่วกลางเข้ม), 5 dark (คั่วเข้ม).
   Many labels show a scale instead of a word: a row of bean icons with some
   filled in (3 of 5 filled = 3), or a Light/Medium/Dark axis with a dot or
   marker on one. A tick in a checkbox next to "Light" means 1. When a scale
   and a word disagree, trust the scale. "Omni" or "Omni roasted" is not a
   level — read the scale, and if there is none leave 0.
-- roastDate — the day it was roasted, as YYYY-MM-DD. It is often a small
-  separate sticker, or handwritten in a box. See DATES below.
-- netWeight — grams, digits only. A label may print it ("Net 200 g.") or
-  offer boxes to tick ("250G" / "1KG"): read the ticked one, and convert
+- roastDate — the day it was roasted (วันคั่ว / วันที่คั่ว), as YYYY-MM-DD. It is
+  often a small separate sticker, or handwritten in a box. See DATES below.
+- netWeight — grams, digits only. A label may print it ("Net 200 g.", "200 กรัม")
+  or offer boxes to tick ("250G" / "1KG"): read the ticked one, and convert
   kilos to grams. Leave empty when nothing is ticked.
 - tastingNotes — one entry per note, in the label's order. A label may call
-  them Tastenote, Notes, or Taste Notes and separate them with commas.
-  Keep every one, however many there are, exactly as written.
+  them Tastenote, Notes, Taste Notes, or รสชาติ/เทสต์โน้ต and separate them with
+  commas or slashes. Keep every one, however many there are, as written.
 - restFrom / restTo — the degassing window in days. "Degas Period : 7 - 12
-  Days" is restFrom 7, restTo 12. "Rest 10 days" is 10 and 10.
+  Days" or "พักเมล็ด 7-12 วัน" is restFrom 7, restTo 12. "Rest 10 days" is 10 and 10.
 
 DATES
 
@@ -173,3 +171,38 @@ export function exampleTurns(): { role: "user" | "assistant"; content: string }[
     { role: "assistant" as const, content: JSON.stringify(e.result) },
   ]);
 }
+
+/** OpenAPI-style JSON schema for Gemini structured output (`responseSchema`). */
+export const GEMINI_RESPONSE_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    roaster: { type: "STRING" },
+    coffeeName: { type: "STRING" },
+    variety: { type: "STRING" },
+    origin: { type: "STRING" },
+    processes: { type: "ARRAY", items: { type: "STRING" } },
+    altitude: { type: "STRING" },
+    roastLevel: { type: "INTEGER" },
+    roastDate: { type: "STRING" },
+    netWeight: { type: "STRING" },
+    tastingNotes: { type: "ARRAY", items: { type: "STRING" } },
+    restFrom: { type: "INTEGER" },
+    restTo: { type: "INTEGER" },
+    unsure: { type: "ARRAY", items: { type: "STRING" } },
+  },
+  required: [
+    "roaster",
+    "coffeeName",
+    "variety",
+    "origin",
+    "processes",
+    "altitude",
+    "roastLevel",
+    "roastDate",
+    "netWeight",
+    "tastingNotes",
+    "restFrom",
+    "restTo",
+    "unsure",
+  ],
+} as const;

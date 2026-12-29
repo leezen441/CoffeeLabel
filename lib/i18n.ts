@@ -214,9 +214,28 @@ const DICT = {
     th: "ถ่ายสติกเกอร์วันคั่วเข้ามาด้วย ถึงแม้จะอยู่คนละที่",
   },
   scanNoKey: {
-    en: "Scanning is not set up on this deployment — ANTHROPIC_API_KEY is missing.",
-    th: "ยังไม่ได้ตั้งค่าสแกนไว้ — ขาด ANTHROPIC_API_KEY",
+    en: "No AI key is configured (set GEMINI_API_KEY or ANTHROPIC_API_KEY on Vercel).",
+    th: "ยังไม่ได้ตั้งค่า AI key (ตั้ง GEMINI_API_KEY หรือ ANTHROPIC_API_KEY บน Vercel)",
   },
+  scanModePhotos: { en: "Photos", th: "รูปถ่าย" },
+  scanModeText: { en: "Paste text", th: "วางข้อความ" },
+  scanPickTitle: { en: "Scan or paste coffee info", th: "สแกนหรือวางข้อมูลเมล็ด" },
+  scanPickPhotosHint: {
+    en: "Pick 1–4 photos (e.g. front & back of the bag) — they are read together.",
+    th: "เลือกได้ 1–4 รูป (เช่น หน้าถุง + หลังถุง) ระบบจะอ่านรวมกันให้",
+  },
+  scanChoosePhotos: { en: "Choose photos", th: "เลือกรูปภาพ" },
+  scanAddMorePhotos: { en: "+ Add photo", th: "+ เพิ่มรูป" },
+  scanStartRead: { en: "Read label", th: "อ่านฉลาก" },
+  scanPasteHint: {
+    en: "Copy the bean description from Shopee, LINE, IG or a roaster website and paste it here.",
+    th: "ก๊อปรายละเอียดเมล็ดจาก Shopee, LINE, IG หรือเว็บร้านมาวางตรงนี้ได้เลย",
+  },
+  scanPastePlaceholder: {
+    en: "e.g.\nRoaster: Roots\nColombia Pink Bourbon\nProcess: Washed · 1,800 masl\nNotes: Jasmine, Peach, Tea\nLight roast · 200g",
+    th: "เช่น\nโรงคั่ว: Roots\nColombia Pink Bourbon\nProcess: Washed · 1,800 masl\nNotes: Jasmine, Peach, Tea\nคั่วอ่อน · 200g",
+  },
+  scanRemovePhoto: { en: "Remove photo", th: "ลบรูป" },
   scanTooLarge: {
     en: "That photo is too big. Try again — it is shrunk before sending.",
     th: "รูปใหญ่เกินไป ลองใหม่อีกครั้ง",

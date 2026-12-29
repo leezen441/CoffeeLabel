@@ -4,14 +4,15 @@ import { useRef, useState } from "react";
 import { makeT, useLang } from "@/lib/i18n";
 import {
   type ScanError,
+  type ScanProvider,
   labelFromScan,
-  scanLabelImage,
   rotateImage,
+  scanLabelInput,
   shrinkImage,
   thumbnail,
 } from "@/lib/scan";
 import { correctionHints } from "@/lib/scanMemory";
-import { readLabelLocally } from "@/lib/ocr";
+import { parsePastedLabelText, readLabelsLocally } from "@/lib/ocr";
 import type { ScanResult } from "@/lib/scanRules";
 import {
   type CoffeeLabel,
@@ -22,11 +23,17 @@ import {
 } from "@/lib/types";
 
 /** Which reader produced a result, so the screen can say what to expect. */
-type Via = "claude" | "device";
+type Via = ScanProvider | "device";
+
+type PickedPhoto = {
+  file: File;
+  thumb: string;
+};
 
 type Stage =
   | { at: "idle" }
-  | { at: "working"; via: Via; progress: number }
+  | { at: "pick"; tab: "photos" | "text"; photos: PickedPhoto[]; text: string }
+  | { at: "working"; via: "ai" | "device"; progress: number }
   | { at: "failed"; error: ScanError }
   | {
       at: "review";
@@ -34,15 +41,17 @@ type Stage =
       scan: ScanResult;
       /** what will be saved, which is the reading plus whatever you fix here */
       draft: CoffeeLabel;
-      /** a small copy of the photo, for checking against; never stored */
-      photo: string;
+      /** small copies of the photo(s), for checking against; never stored */
+      photos: string[];
+      photoIndex: number;
       via: Via;
     };
 
+const MAX_PHOTOS = 4;
+
 /**
- * Photograph a bag, get a label. The reading is never saved straight away —
- * it is shown first, next to the photo and open to correction, because a
- * misread roast date is worse than no roast date.
+ * Photograph a bag (1–4 photos, e.g. front & back) or paste text from a
+ * roaster's listing to get a label. Always shown for review before saving.
  */
 export default function ScanLabel({
   onUse,
@@ -60,23 +69,54 @@ export default function ScanLabel({
   const edit = (patch: Partial<CoffeeLabel>) =>
     setStage((s) => (s.at === "review" ? { ...s, draft: { ...s.draft, ...patch } } : s));
 
-  /**
-   * Claude reads the photo when the deployment has a key. Without one it is
-   * read here on the phone instead — free, slower, and plainly worse, so the
-   * review screen says which one did it.
-   */
-  async function read(chosen: File) {
-    setStage({ at: "working", via: "claude", progress: 0 });
+  const openPicker = (tab: "photos" | "text" = "photos") =>
+    setStage({ at: "pick", tab, photos: [], text: "" });
+
+  const close = () => setStage({ at: "idle" });
+
+  async function addFiles(chosen: FileList) {
+    const incoming = Array.from(chosen).slice(0, MAX_PHOTOS);
+    if (incoming.length === 0) return;
+    const thumbs = await Promise.all(
+      incoming.map(async (f) => {
+        try {
+          return { file: f, thumb: await thumbnail(f) };
+        } catch {
+          return null;
+        }
+      }),
+    );
+    const valid = thumbs.filter((x): x is PickedPhoto => x !== null);
+    if (valid.length === 0) {
+      setStage({ at: "failed", error: "bad-image" });
+      return;
+    }
+    setStage((s) => {
+      const existing = s.at === "pick" ? s.photos : [];
+      const text = s.at === "pick" ? s.text : "";
+      return {
+        at: "pick",
+        tab: "photos",
+        photos: [...existing, ...valid].slice(0, MAX_PHOTOS),
+        text,
+      };
+    });
+  }
+
+  async function readFromPhotos(picked: PickedPhoto[]) {
+    if (picked.length === 0) return;
+    setStage({ at: "working", via: "ai", progress: 0 });
     try {
-      const [photo, small] = await Promise.all([shrinkImage(chosen), thumbnail(chosen)]);
-      const res = await scanLabelImage(photo, correctionHints());
+      const images = await Promise.all(picked.map((p) => shrinkImage(p.file)));
+      const res = await scanLabelInput({ images, hints: correctionHints() });
       if (res.ok) {
         setStage({
           at: "review",
           scan: res.result,
           draft: labelFromScan(res.result),
-          photo: small,
-          via: "claude",
+          photos: picked.map((p) => p.thumb),
+          photoIndex: 0,
+          via: res.provider,
         });
         return;
       }
@@ -86,19 +126,26 @@ export default function ScanLabel({
       }
 
       setStage({ at: "working", via: "device", progress: 0 });
-      const local = await readLabelLocally(chosen, (progress) =>
-        setStage({ at: "working", via: "device", progress }),
+      const local = await readLabelsLocally(
+        picked.map((p) => p.file),
+        (progress) => setStage({ at: "working", via: "device", progress }),
       );
       if (!local.ok) {
         setStage({ at: "failed", error: local.error });
         return;
       }
+      const rotatedThumbs = await Promise.all(
+        picked.map((p, i) => {
+          const turn = local.turns[i] ?? 0;
+          return turn === 0 ? Promise.resolve(p.thumb) : rotateImage(p.thumb, turn);
+        }),
+      );
       setStage({
         at: "review",
         scan: local.result,
         draft: labelFromScan(local.result),
-        // The reader already worked out which way up the bag was.
-        photo: local.turn === 0 ? small : await rotateImage(small, local.turn),
+        photos: rotatedThumbs,
+        photoIndex: 0,
         via: "device",
       });
     } catch {
@@ -106,7 +153,45 @@ export default function ScanLabel({
     }
   }
 
-  const close = () => setStage({ at: "idle" });
+  async function readFromText(rawText: string) {
+    const trimmed = rawText.trim();
+    if (!trimmed) return;
+    setStage({ at: "working", via: "ai", progress: 0 });
+    try {
+      const res = await scanLabelInput({ text: trimmed, hints: correctionHints() });
+      if (res.ok) {
+        setStage({
+          at: "review",
+          scan: res.result,
+          draft: labelFromScan(res.result),
+          photos: [],
+          photoIndex: 0,
+          via: res.provider,
+        });
+        return;
+      }
+      if (res.error !== "no-key" && res.error !== "bad-key" && res.error !== "offline") {
+        setStage({ at: "failed", error: res.error });
+        return;
+      }
+
+      const parsed = parsePastedLabelText(trimmed);
+      if (!parsed) {
+        setStage({ at: "failed", error: "unreadable" });
+        return;
+      }
+      setStage({
+        at: "review",
+        scan: parsed,
+        draft: labelFromScan(parsed),
+        photos: [],
+        photoIndex: 0,
+        via: "device",
+      });
+    } catch {
+      setStage({ at: "failed", error: "failed" });
+    }
+  }
 
   return (
     <>
@@ -114,18 +199,19 @@ export default function ScanLabel({
         ref={file}
         type="file"
         accept="image/*"
+        multiple
         className="hidden"
         onChange={(e) => {
-          const chosen = e.target.files?.[0];
+          const chosen = e.target.files;
+          if (chosen && chosen.length > 0) void addFiles(chosen);
           // Cleared so picking the same photo twice still fires a change.
           e.target.value = "";
-          if (chosen) void read(chosen);
         }}
       />
       <button
         className="btn"
         disabled={busy || stage.at === "working"}
-        onClick={() => file.current?.click()}
+        onClick={() => openPicker("photos")}
       >
         {stage.at === "working" ? tr("scanWorking") : tr("scanLabel")}
       </button>
@@ -138,6 +224,143 @@ export default function ScanLabel({
             aria-modal="true"
             className="panel fixed inset-x-4 top-[5vh] z-50 mx-auto max-h-[90vh] max-w-lg overflow-y-auto p-5"
           >
+            {stage.at === "pick" && (
+              <>
+                <h2 className="font-serif text-xl font-semibold">{tr("scanPickTitle")}</h2>
+
+                <div className="mt-3 flex gap-1.5 rounded-xl bg-paper p-1">
+                  <button
+                    type="button"
+                    className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                      stage.tab === "photos"
+                        ? "bg-card text-ink shadow-sm"
+                        : "text-muted hover:text-ink"
+                    }`}
+                    onClick={() => setStage({ ...stage, tab: "photos" })}
+                  >
+                    📷 {tr("scanModePhotos")}
+                    {stage.photos.length > 0 ? ` (${stage.photos.length})` : ""}
+                  </button>
+                  <button
+                    type="button"
+                    className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                      stage.tab === "text"
+                        ? "bg-card text-ink shadow-sm"
+                        : "text-muted hover:text-ink"
+                    }`}
+                    onClick={() => setStage({ ...stage, tab: "text" })}
+                  >
+                    📋 {tr("scanModeText")}
+                  </button>
+                </div>
+
+                {stage.tab === "photos" ? (
+                  <div className="mt-4">
+                    <p className="text-xs text-muted">{tr("scanPickPhotosHint")}</p>
+
+                    {stage.photos.length > 0 ? (
+                      <div className="mt-3 grid grid-cols-2 gap-2.5">
+                        {stage.photos.map((p, idx) => (
+                          <div
+                            key={`${p.file.name}-${idx}`}
+                            className="relative overflow-hidden rounded-xl border border-line bg-paper"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={p.thumb}
+                              alt={`${tr("scanPhotoAlt")} ${idx + 1}`}
+                              className="h-32 w-full object-cover"
+                            />
+                            <button
+                              type="button"
+                              aria-label={tr("scanRemovePhoto")}
+                              title={tr("scanRemovePhoto")}
+                              className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-ink/75 text-xs font-bold text-white hover:bg-ink"
+                              onClick={() =>
+                                setStage({
+                                  ...stage,
+                                  photos: stage.photos.filter((_, i) => i !== idx),
+                                })
+                              }
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        ))}
+                        {stage.photos.length < MAX_PHOTOS && (
+                          <button
+                            type="button"
+                            onClick={() => file.current?.click()}
+                            className="flex h-32 items-center justify-center rounded-xl border border-dashed border-line text-xs font-semibold text-muted transition hover:border-brand hover:text-brand"
+                          >
+                            {tr("scanAddMorePhotos")}
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => file.current?.click()}
+                        className="mt-3 flex w-full flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-line bg-paper/50 px-4 py-8 text-sm font-semibold text-muted transition hover:border-brand hover:text-brand"
+                      >
+                        <span className="text-2xl" aria-hidden="true">
+                          📷
+                        </span>
+                        <span>{tr("scanChoosePhotos")}</span>
+                      </button>
+                    )}
+
+                    <div className="mt-5 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        disabled={stage.photos.length === 0}
+                        onClick={() => void readFromPhotos(stage.photos)}
+                      >
+                        {tr("scanStartRead")}
+                      </button>
+                      {stage.photos.length === 0 && (
+                        <button
+                          type="button"
+                          className="btn"
+                          onClick={() => file.current?.click()}
+                        >
+                          {tr("scanChoosePhotos")}
+                        </button>
+                      )}
+                      <button type="button" className="btn btn-ghost" onClick={close}>
+                        {tr("cancel")}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mt-4">
+                    <p className="text-xs text-muted">{tr("scanPasteHint")}</p>
+                    <textarea
+                      rows={7}
+                      className="textarea mt-2.5 text-sm"
+                      placeholder={tr("scanPastePlaceholder")}
+                      value={stage.text}
+                      onChange={(e) => setStage({ ...stage, text: e.target.value })}
+                    />
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        disabled={!stage.text.trim()}
+                        onClick={() => void readFromText(stage.text)}
+                      >
+                        {tr("scanStartRead")}
+                      </button>
+                      <button type="button" className="btn btn-ghost" onClick={close}>
+                        {tr("cancel")}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+
             {stage.at === "working" && (
               <>
                 <h2 className="font-serif text-xl font-semibold">{tr("scanWorking")}</h2>
@@ -161,7 +384,7 @@ export default function ScanLabel({
                 <p className="mt-2 text-sm text-muted">{errorText(stage.error, tr)}</p>
                 <Tips tr={tr} />
                 <div className="mt-5 flex gap-2">
-                  <button className="btn btn-primary" onClick={() => file.current?.click()}>
+                  <button className="btn btn-primary" onClick={() => openPicker("photos")}>
                     {tr("scanAgain")}
                   </button>
                   <button className="btn btn-ghost" onClick={close}>
@@ -173,35 +396,67 @@ export default function ScanLabel({
 
             {stage.at === "review" && (
               <>
-                <h2 className="font-serif text-xl font-semibold">{tr("scanReview")}</h2>
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-serif text-xl font-semibold">{tr("scanReview")}</h2>
+                  <span className="rounded-full border border-line bg-paper px-2.5 py-0.5 text-[0.65rem] font-semibold uppercase tracking-[0.06em] text-muted">
+                    {stage.via === "gemini"
+                      ? "Gemini AI"
+                      : stage.via === "claude"
+                        ? "Claude AI"
+                        : "On-device"}
+                  </span>
+                </div>
                 <p className="mt-1 text-sm text-muted">
                   {stage.via === "device" ? tr("scanOnDeviceRead") : tr("scanReviewHint")}
                 </p>
 
-                {/* The bag, to read the fields against. It is held here only
-                    while this dialog is open; no photo is ever saved. */}
-                <div className="relative mt-3">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={stage.photo}
-                    alt={tr("scanPhotoAlt")}
-                    className="max-h-44 w-full rounded-xl border border-line object-contain"
-                  />
-                  <button
-                    type="button"
-                    className="absolute bottom-2 right-2 flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-card text-muted shadow-sm hover:border-brand hover:text-brand"
-                    title={tr("scanRotate")}
-                    aria-label={tr("scanRotate")}
-                    onClick={async () => {
-                      const turned = await rotateImage(stage.photo, 90);
-                      setStage((st) =>
-                        st.at === "review" ? { ...st, photo: turned } : st,
-                      );
-                    }}
-                  >
-                    ⟳
-                  </button>
-                </div>
+                {/* The bag photo(s), to read the fields against. Held only while open. */}
+                {stage.photos.length > 0 && (
+                  <div className="relative mt-3">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={stage.photos[stage.photoIndex]}
+                      alt={tr("scanPhotoAlt")}
+                      className="max-h-44 w-full rounded-xl border border-line object-contain"
+                    />
+                    <button
+                      type="button"
+                      className="absolute bottom-2 right-2 flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-card text-muted shadow-sm hover:border-brand hover:text-brand"
+                      title={tr("scanRotate")}
+                      aria-label={tr("scanRotate")}
+                      onClick={async () => {
+                        const idx = stage.photoIndex;
+                        const turned = await rotateImage(stage.photos[idx], 90);
+                        setStage((st) => {
+                          if (st.at !== "review") return st;
+                          const next = [...st.photos];
+                          next[idx] = turned;
+                          return { ...st, photos: next };
+                        });
+                      }}
+                    >
+                      ⟳
+                    </button>
+                    {stage.photos.length > 1 && (
+                      <div className="mt-2 flex justify-center gap-1.5">
+                        {stage.photos.map((_, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => setStage({ ...stage, photoIndex: idx })}
+                            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold transition ${
+                              idx === stage.photoIndex
+                                ? "bg-brand text-white"
+                                : "border border-line text-muted hover:text-ink"
+                            }`}
+                          >
+                            #{idx + 1}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 <div className="mt-4 flex flex-col gap-3">
                   <Field label={tr("fRoaster")}>
@@ -337,7 +592,7 @@ export default function ScanLabel({
                   >
                     {tr("scanUse")}
                   </button>
-                  <button className="btn" onClick={() => file.current?.click()}>
+                  <button className="btn" onClick={() => openPicker("photos")}>
                     {tr("scanAgain")}
                   </button>
                   <button className="btn btn-ghost" onClick={close}>

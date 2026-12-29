@@ -283,14 +283,17 @@ export async function readLabelLocally(
     const lightText = meanBrightness(bitmap, box) < 110;
     onProgress?.(0.45);
 
+    const textLen = (lines: ScannedLine[]) =>
+      lines.reduce((sum, l) => sum + l.text.length, 0);
+
     let best: { turn: 0 | 90 | 180 | 270; read: Read } | null = null;
     const turns: (0 | 90 | 180 | 270)[] = [0, 90, 180, 270];
     for (let i = 0; i < turns.length; i += 1) {
       const read = await readOnce(w, prepare(bitmap, turns[i], 620, box, lightText));
       // Characters matter as much as confidence: a blank read scores well.
-      const score = read.confidence * Math.min(1, read.lines.join(" ").length / 120);
+      const score = read.confidence * Math.min(1, textLen(read.lines) / 120);
       const bestScore = best
-        ? best.read.confidence * Math.min(1, best.read.lines.join(" ").length / 120)
+        ? best.read.confidence * Math.min(1, textLen(best.read.lines) / 120)
         : -1;
       if (score > bestScore) best = { turn: turns[i], read };
       onProgress?.(0.45 + ((i + 1) / turns.length) * 0.3);
@@ -345,4 +348,43 @@ export async function readLabelLocally(
   } catch {
     return { ok: false, error: "failed" };
   }
+}
+
+/** Read one or more bag photos locally and merge the extracted fields. */
+export async function readLabelsLocally(
+  files: (File | Blob)[],
+  onProgress?: (p: number) => void,
+): Promise<
+  | { ok: true; result: ScanResult; turns: (0 | 90 | 180 | 270)[] }
+  | { ok: false; error: "unreadable" | "failed" }
+> {
+  if (files.length === 0) return { ok: false, error: "unreadable" };
+  let merged: ScanResult | null = null;
+  const turns: (0 | 90 | 180 | 270)[] = [];
+  for (let i = 0; i < files.length; i += 1) {
+    const out = await readLabelLocally(files[i], (p) =>
+      onProgress?.((i + p) / files.length),
+    );
+    if (out.ok) {
+      merged = merged ? mergeScans(merged, out.result) : out.result;
+      turns.push(out.turn);
+    } else {
+      turns.push(0);
+    }
+  }
+  return merged ? { ok: true, result: merged, turns } : { ok: false, error: "unreadable" };
+}
+
+/** Parse pasted text (e.g. from Shopee/LINE/IG) offline without an API key. */
+export function parsePastedLabelText(raw: string): ScanResult | null {
+  const lines: ScannedLine[] = raw
+    .split(/\r?\n/)
+    .map((line) => line.replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+    .map((text, idx, all) => ({
+      text,
+      top: all.length > 1 ? idx / (all.length - 1) : 0,
+    }));
+  if (lines.length === 0) return null;
+  return parseLabelText(lines);
 }

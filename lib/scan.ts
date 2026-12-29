@@ -21,32 +21,70 @@ export type ScanError =
   | "offline"
   | "failed";
 
+export type ScanProvider = "gemini" | "claude";
+
 /** Draw the photo smaller and re-encode it as JPEG. Returns a data URL. */
 export async function shrinkImage(file: File, edge = MAX_EDGE): Promise<string> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, edge / Math.max(bitmap.width, bitmap.height));
-  const w = Math.round(bitmap.width * scale);
-  const h = Math.round(bitmap.height * scale);
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("no canvas");
-  ctx.drawImage(bitmap, 0, 0, w, h);
-  bitmap.close();
-  return canvas.toDataURL("image/jpeg", 0.82);
+  try {
+    const bitmap = await createImageBitmap(file);
+    try {
+      const scale = Math.min(1, edge / Math.max(bitmap.width, bitmap.height));
+      const w = Math.max(1, Math.round(bitmap.width * scale));
+      const h = Math.max(1, Math.round(bitmap.height * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("no canvas");
+      ctx.drawImage(bitmap, 0, 0, w, h);
+      return canvas.toDataURL("image/jpeg", 0.82);
+    } finally {
+      bitmap.close();
+    }
+  } catch {
+    // Fallback for browsers / formats where createImageBitmap rejects.
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = reject;
+        el.src = objectUrl;
+      });
+      const scale = Math.min(1, edge / Math.max(img.naturalWidth, img.naturalHeight));
+      const w = Math.max(1, Math.round(img.naturalWidth * scale));
+      const h = Math.max(1, Math.round(img.naturalHeight * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("no canvas");
+      ctx.drawImage(img, 0, 0, w, h);
+      return canvas.toDataURL("image/jpeg", 0.82);
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
 }
 
-export async function scanLabelImage(
-  image: string,
-  hints: string[],
-): Promise<{ ok: true; result: ScanResult } | { ok: false; error: ScanError }> {
+export async function scanLabelInput(input: {
+  images?: string[];
+  text?: string;
+  hints: string[];
+}): Promise<
+  | { ok: true; result: ScanResult; provider: ScanProvider }
+  | { ok: false; error: ScanError }
+> {
   let res: Response;
   try {
     res = await fetch("/api/scan", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ image, hints }),
+      body: JSON.stringify({
+        images: input.images ?? [],
+        text: input.text ?? "",
+        hints: input.hints,
+      }),
     });
   } catch {
     return { ok: false, error: "offline" };
@@ -59,8 +97,20 @@ export async function scanLabelImage(
         : "failed";
     return { ok: false, error: error as ScanError };
   }
-  const label = (body as { label?: ScanResult })?.label;
-  return label ? { ok: true, result: label } : { ok: false, error: "unreadable" };
+  const parsed = body as { label?: ScanResult; provider?: ScanProvider };
+  return parsed?.label
+    ? { ok: true, result: parsed.label, provider: parsed.provider ?? "gemini" }
+    : { ok: false, error: "unreadable" };
+}
+
+export async function scanLabelImage(
+  image: string,
+  hints: string[],
+): Promise<
+  | { ok: true; result: ScanResult; provider: ScanProvider }
+  | { ok: false; error: ScanError }
+> {
+  return scanLabelInput({ images: [image], hints });
 }
 
 function clampRoast(n: number): RoastLevel {
