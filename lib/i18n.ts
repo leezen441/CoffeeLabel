@@ -87,6 +87,8 @@ const DICT = {
     en: "Shown on the library list card (automatically cropped square).",
     th: "แสดงเป็นรูปปกในหน้ารายการ (ระบบจะย่อและครอปให้พอดีอัตโนมัติ)",
   },
+  pinToBar: { en: "Show in quick bar", th: "แสดงบนแถบด่วน" },
+  unpinFromBar: { en: "Hide from quick bar", th: "ซ่อนจากแถบด่วน" },
   allMethods: { en: "All methods", th: "ทุกวิธีชง" },
   methodFilter: { en: "Method Filter", th: "กรองวิธีชง" },
   filterByMethod: { en: "Show bags with this brew method", th: "แสดงเมล็ดที่มีวิธีชงนี้" },

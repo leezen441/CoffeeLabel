@@ -241,7 +241,18 @@ export type LabelGroup = {
   name: string;
   color: string;
   createdAt: string;
+  /** Whether this group is pinned to the top quick-filter bar. */
+  pinned?: boolean;
 };
+
+/**
+ * Default quick-bar visibility: groups named "In Stock" / "Out of Stock" are
+ * pinned by default; any other group stays in the Filters drawer until pinned.
+ */
+export function isGroupPinned(g: LabelGroup): boolean {
+  if (typeof g.pinned === "boolean") return g.pinned;
+  return /^(in\s*stock|out\s*of\s*stock)$/i.test(g.name.trim());
+}
 
 /** Chip colours cycled through as groups are created. */
 export const GROUP_COLORS = [

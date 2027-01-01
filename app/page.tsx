@@ -29,6 +29,7 @@ import {
   formatDate,
   formatDateRange,
   formatWeight,
+  isGroupPinned,
   labelSize,
   labelTitle,
   processText,
@@ -394,6 +395,16 @@ export default function LibraryPage() {
     }
   }
 
+  async function togglePinGroup(group: LabelGroup) {
+    setBusy(true);
+    try {
+      await store.saveGroup({ ...group, pinned: !isGroupPinned(group) });
+      await refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function removeGroup(group: LabelGroup) {
     const n = counts.get(group.id) ?? 0;
     const msg = n
@@ -475,10 +486,17 @@ export default function LibraryPage() {
     }
   }
 
+  const pinnedGroups = useMemo(
+    () => groups.filter((g) => isGroupPinned(g)),
+    [groups],
+  );
+  const pinnedGroupIds = useMemo(
+    () => new Set(pinnedGroups.map((g) => g.id)),
+    [pinnedGroups],
+  );
+  const unpinnedActiveCount = [...active].filter((id) => !pinnedGroupIds.has(id)).length;
   const extraFilterCount =
-    active.size +
-    (method ? 1 : 0) +
-    (ready === "resting" || ready === "past" ? 1 : 0);
+    unpinnedActiveCount + (method ? 1 : 0) + (ready !== "all" ? 1 : 0);
 
   /** Featured bean for the MOYA-style hero card: top Ready bean, else latest. */
   const featured = useMemo(() => {
@@ -646,59 +664,53 @@ export default function LibraryPage() {
 
         {labels && labels.length > 0 && (
           <div className="mb-4 flex items-center gap-2 overflow-x-auto pb-1">
-            <button
-              type="button"
-              onClick={() => {
-                setReady("all");
-                setOnlyFavorites(false);
-                saveGroups([]);
-                setMethod("");
-              }}
-              className={`shrink-0 rounded-full px-4 py-1.5 text-[0.7rem] font-semibold uppercase tracking-[0.12em] transition ${
-                isAllActive
-                  ? "bg-ink text-paper"
-                  : "bg-surface text-muted hover:text-ink"
-              }`}
-            >
-              {tr("allBeans")}
-            </button>
+            {pinnedGroups.map((g) => {
+              const on = active.has(g.id);
+              return (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => toggleGroup(g.id)}
+                  aria-pressed={on}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[0.7rem] font-semibold tracking-[0.06em] transition ${
+                    on
+                      ? "bg-ink text-paper"
+                      : "bg-surface text-muted hover:text-ink"
+                  }`}
+                >
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{ background: on ? "var(--paper)" : g.color }}
+                  />
+                  {g.name}
+                  <span className="tabular-nums opacity-75">
+                    {counts.get(g.id) ?? 0}
+                  </span>
+                </button>
+              );
+            })}
 
             <button
               type="button"
-              onClick={() => setReady(ready === "peak" ? "all" : "peak")}
-              aria-pressed={ready === "peak"}
-              className={`shrink-0 rounded-full px-3.5 py-1.5 text-[0.7rem] font-semibold uppercase tracking-[0.1em] transition ${
-                ready === "peak"
-                  ? "bg-ink text-paper"
+              onClick={() => setOnlyFavorites((on) => !on)}
+              aria-pressed={favoritesOnly}
+              disabled={favoriteCount === 0 && !onlyFavorites}
+              className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3.5 py-1.5 text-[0.7rem] font-semibold tracking-[0.06em] transition disabled:opacity-45 ${
+                favoritesOnly
+                  ? "bg-cocoa text-paper"
                   : "bg-surface text-muted hover:text-ink"
               }`}
             >
-              {tr("drinkingNow")}{" "}
-              <span className="tabular-nums opacity-75">{readyCounts.peak}</span>
+              <StarIcon filled />
+              {tr("favorites")}
+              <span className="tabular-nums opacity-75">{favoriteCount}</span>
             </button>
-
-            {favoriteCount > 0 && (
-              <button
-                type="button"
-                onClick={() => setOnlyFavorites((on) => !on)}
-                aria-pressed={favoritesOnly}
-                className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3.5 py-1.5 text-[0.7rem] font-semibold uppercase tracking-[0.1em] transition ${
-                  favoritesOnly
-                    ? "bg-cocoa text-paper"
-                    : "bg-surface text-muted hover:text-ink"
-                }`}
-              >
-                <StarIcon filled />
-                {tr("favorites")}{" "}
-                <span className="tabular-nums opacity-75">{favoriteCount}</span>
-              </button>
-            )}
 
             <button
               type="button"
               onClick={() => setShowFilters((v) => !v)}
               aria-expanded={showFilters}
-              className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3.5 py-1.5 text-[0.7rem] font-semibold uppercase tracking-[0.1em] transition ${
+              className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3.5 py-1.5 text-[0.7rem] font-semibold tracking-[0.06em] transition ${
                 showFilters || extraFilterCount > 0
                   ? "bg-cocoa text-paper"
                   : "bg-surface text-muted hover:text-ink"
@@ -747,6 +759,7 @@ export default function LibraryPage() {
               {labels && labels.length > 0 &&
                 (
                   [
+                    ["peak", tr("drinkingNow"), readyCounts.peak],
                     ["resting", tr("resting"), readyCounts.resting],
                     ["past", tr("pastPeak"), readyCounts.past],
                   ] as const
@@ -783,7 +796,7 @@ export default function LibraryPage() {
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 border-t border-almond/25 pt-3">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-almond/25 pt-3">
               {groups.map((g) => (
                 <GroupChip
                   key={g.id}
@@ -791,7 +804,10 @@ export default function LibraryPage() {
                   color={g.color}
                   count={counts.get(g.id) ?? 0}
                   on={active.has(g.id)}
+                  pinned={isGroupPinned(g)}
+                  pinLabel={isGroupPinned(g) ? tr("unpinFromBar") : tr("pinToBar")}
                   onToggle={() => toggleGroup(g.id)}
+                  onPin={() => togglePinGroup(g)}
                   onRename={() => renameGroup(g)}
                   onDelete={() => removeGroup(g)}
                 />
@@ -877,121 +893,120 @@ export default function LibraryPage() {
               return (
                 <article
                   key={label.id}
-                  className="relative flex min-h-[172px] items-stretch gap-3.5 rounded-2xl border border-almond/20 bg-surface/85 p-3.5 transition hover:border-almond/45"
+                  className="relative flex flex-col justify-between gap-2.5 rounded-2xl border border-almond/20 bg-surface/85 p-3.5 transition hover:border-almond/45"
                 >
-                  {/* Left column: Compact square photo + status badge underneath */}
-                  <div className="flex w-[84px] shrink-0 flex-col items-center gap-2 sm:w-[96px]">
-                    <Link
-                      href={`/b/${label.id}`}
-                      prefetch={false}
-                      aria-label={`Open ${labelTitle(label)}`}
-                      className="relative flex h-[84px] w-[84px] items-center justify-center overflow-hidden rounded-xl bg-paper sm:h-[96px] sm:w-[96px]"
-                    >
-                      {label.photo ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={label.photo}
-                          alt={labelTitle(label)}
-                          loading="lazy"
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div
-                          className="flex h-full w-full flex-col items-center justify-center gap-1 px-1.5 text-center"
-                          style={{ background: roastPalette.paper }}
-                        >
-                          <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-                            <g transform="rotate(-32 12 12)">
-                              <ellipse
-                                cx="12"
-                                cy="12"
-                                rx="6.6"
-                                ry="9.8"
-                                fill={roastPalette.bean}
-                              />
-                              <path
-                                d="M12 3.2c-3 4.2-3 13.4 0 17.6"
-                                fill="none"
-                                stroke={roastPalette.paper}
-                                strokeWidth="1.6"
-                                strokeLinecap="round"
-                              />
-                            </g>
-                          </svg>
-                          <span
-                            className="text-[0.55rem] font-semibold uppercase tracking-[0.1em]"
-                            style={{ color: roastPalette.muted }}
-                          >
-                            {roastInfo.name}
-                          </span>
-                        </div>
-                      )}
-                    </Link>
-
-                    {restMeta && (
-                      <span
-                        className="inline-flex w-full items-center justify-center rounded-full px-2 py-0.5 text-center text-[0.58rem] font-semibold uppercase tracking-[0.06em] text-paper"
-                        style={{ background: restMeta.color }}
-                        title={`${restMeta.label} · day ${rest.age} of ${rest.from}–${rest.to}`}
+                  {/* Top horizontal band: Square photo + badges (left) & core specs (right) */}
+                  <div className="flex items-start gap-3">
+                    <div className="flex w-[76px] shrink-0 flex-col items-center gap-1.5 sm:w-[88px]">
+                      <Link
+                        href={`/b/${label.id}`}
+                        prefetch={false}
+                        aria-label={`Open ${labelTitle(label)}`}
+                        className="relative flex h-[76px] w-[76px] items-center justify-center overflow-hidden rounded-xl bg-paper sm:h-[88px] sm:w-[88px]"
                       >
-                        {rest.status === "resting"
-                          ? tr("daysToGoPre") + rest.daysToPeak + tr("daysToGo")
-                          : rest.status === "peak"
-                            ? tr("ready")
-                            : tr("pastPeak")}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Right column: Complete, non-truncated details */}
-                  <div className="flex min-w-0 flex-1 flex-col justify-between pr-6">
-                    <Link
-                      href={`/b/${label.id}`}
-                      prefetch={false}
-                      className="block text-left"
-                    >
-                      {/* Row 1: Roaster + Group */}
-                      {(label.roaster.trim() || cardGroup) && (
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {label.roaster.trim() && (
-                            <span className="text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-muted">
-                              {label.roaster.trim()}
+                        {label.photo ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={label.photo}
+                            alt={labelTitle(label)}
+                            loading="lazy"
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <div
+                            className="flex h-full w-full flex-col items-center justify-center gap-1 px-1.5 text-center"
+                            style={{ background: roastPalette.paper }}
+                          >
+                            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+                              <g transform="rotate(-32 12 12)">
+                                <ellipse
+                                  cx="12"
+                                  cy="12"
+                                  rx="6.6"
+                                  ry="9.8"
+                                  fill={roastPalette.bean}
+                                />
+                                <path
+                                  d="M12 3.2c-3 4.2-3 13.4 0 17.6"
+                                  fill="none"
+                                  stroke={roastPalette.paper}
+                                  strokeWidth="1.6"
+                                  strokeLinecap="round"
+                                />
+                              </g>
+                            </svg>
+                            <span
+                              className="text-[0.52rem] font-semibold uppercase tracking-[0.1em]"
+                              style={{ color: roastPalette.muted }}
+                            >
+                              {roastInfo.name}
                             </span>
-                          )}
+                          </div>
+                        )}
+                      </Link>
+
+                      {(cardGroup || restMeta) && (
+                        <div className="flex w-full flex-col gap-1">
                           {cardGroup && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-paper px-2 py-0.5 text-[0.58rem] font-semibold text-muted">
+                            <span
+                              className="inline-flex w-full items-center justify-center gap-1 rounded-full bg-paper px-1.5 py-0.5 text-center text-[0.55rem] font-semibold text-ink/85"
+                              title={cardGroup.name}
+                            >
                               <span
-                                className="h-1.5 w-1.5 rounded-full"
+                                className="h-1.5 w-1.5 shrink-0 rounded-full"
                                 style={{ background: cardGroup.color }}
                               />
-                              {cardGroup.name}
+                              <span className="truncate">{cardGroup.name}</span>
+                            </span>
+                          )}
+                          {restMeta && (
+                            <span
+                              className="inline-flex w-full items-center justify-center rounded-full px-1.5 py-0.5 text-center text-[0.55rem] font-semibold uppercase tracking-[0.04em] text-paper"
+                              style={{ background: restMeta.color }}
+                              title={`${restMeta.label} · day ${rest.age} of ${rest.from}–${rest.to}`}
+                            >
+                              {rest.status === "resting"
+                                ? tr("daysToGoPre") + rest.daysToPeak + tr("daysToGo")
+                                : rest.status === "peak"
+                                  ? tr("ready")
+                                  : tr("pastPeak")}
                             </span>
                           )}
                         </div>
                       )}
+                    </div>
 
-                      {/* Row 2: Coffee Name (wraps cleanly, never cut off) */}
+                    <Link
+                      href={`/b/${label.id}`}
+                      prefetch={false}
+                      className="min-w-0 flex-1 pr-7 text-left"
+                    >
+                      {label.roaster.trim() && (
+                        <p className="text-[0.64rem] font-semibold uppercase tracking-[0.12em] text-muted">
+                          {label.roaster.trim()}
+                        </p>
+                      )}
                       <h3 className="mt-0.5 break-words font-serif text-[1.15rem] leading-snug font-semibold text-ink sm:text-[1.25rem]">
                         {labelTitle(label)}
                       </h3>
-
-                      {/* Row 3: Variety / Process / Origin / Altitude */}
                       {factsLine && (
-                        <p className="mt-1 break-words text-xs leading-relaxed text-ink/85">
+                        <p className="mt-1 break-words text-xs leading-snug text-ink/85">
                           {factsLine}
                         </p>
                       )}
-
-                      {/* Row 4: Roast / Date / Peak / Weight */}
                       {dateMeta && (
-                        <p className="mt-0.5 break-words text-[0.72rem] leading-relaxed text-muted">
+                        <p className="mt-1 break-words text-[0.7rem] leading-snug text-muted">
                           {dateMeta}
                         </p>
                       )}
+                    </Link>
+                  </div>
 
-                      {/* Row 5: All tasting notes */}
+                  {/* Full-width bottom strip: all tasting notes + brew methods, keeping card rectangular */}
+                  {(label.tastingNotes.length > 0 || named.length > 0) && (
+                    <div className="flex flex-col gap-1.5 border-t border-almond/20 pt-2 pr-7">
                       {label.tastingNotes.length > 0 && (
-                        <div className="mt-1.5 flex flex-wrap gap-1">
+                        <div className="flex flex-wrap gap-1">
                           {label.tastingNotes.map((note, idx) => (
                             <span
                               key={`${note}-${idx}`}
@@ -1006,24 +1021,22 @@ export default function LibraryPage() {
                           ))}
                         </div>
                       )}
-                    </Link>
-
-                    {/* Bottom baseline: Brew method chips */}
-                    {named.length > 0 && (
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {named.map((b) => (
-                          <Link
-                            key={b.id}
-                            href={`/b/${label.id}?brew=${b.id}`}
-                            prefetch={false}
-                            className="rounded-full border border-almond/40 bg-paper px-2.5 py-0.5 text-[0.66rem] font-semibold text-muted transition hover:border-ink hover:text-ink"
-                          >
-                            {b.name.trim()}
-                          </Link>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                      {named.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {named.map((b) => (
+                            <Link
+                              key={b.id}
+                              href={`/b/${label.id}?brew=${b.id}`}
+                              prefetch={false}
+                              className="rounded-full border border-almond/40 bg-paper px-2.5 py-0.5 text-[0.66rem] font-semibold text-muted transition hover:border-ink hover:text-ink"
+                            >
+                              {b.name.trim()}
+                            </Link>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   {/* Star at top-right corner, borderless */}
                   <button
@@ -1337,7 +1350,10 @@ function GroupChip({
   color,
   count,
   on,
+  pinned,
+  pinLabel,
   onToggle,
+  onPin,
   onRename,
   onDelete,
 }: {
@@ -1345,26 +1361,31 @@ function GroupChip({
   color: string;
   count: number;
   on: boolean;
+  pinned?: boolean;
+  pinLabel?: string;
   onToggle: () => void;
+  onPin?: () => void;
   onRename?: () => void;
   onDelete?: () => void;
 }) {
   return (
-    <span className="group/chip relative inline-flex">
+    <span className="group/chip relative inline-flex items-center">
       <button
         type="button"
         onClick={onToggle}
         aria-pressed={on}
         title={`${name} — ${count} label${count === 1 ? "" : "s"}`}
-        className="inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition"
+        className={`inline-flex items-center gap-2 border px-3 py-1 text-xs font-semibold transition ${
+          onPin ? "rounded-l-full border-r-0" : "rounded-full"
+        }`}
         style={{
-          background: on ? color : "transparent",
+          background: on ? color : "var(--card)",
           borderColor: on ? color : "var(--line)",
           color: on ? "#fff" : "var(--muted)",
         }}
       >
         <span
-          className="h-2.5 w-2.5 rounded-full border"
+          className="h-2 w-2 rounded-full border"
           style={{
             background: on ? "rgb(255 255 255 / 0.9)" : color,
             borderColor: on ? "rgb(255 255 255 / 0.9)" : color,
@@ -1372,7 +1393,7 @@ function GroupChip({
         />
         {name}
         <span
-          className="rounded-full px-1.5 text-xs tabular-nums"
+          className="rounded-full px-1.5 text-[0.68rem] tabular-nums"
           style={{
             background: on ? "rgb(255 255 255 / 0.22)" : "var(--brand-soft)",
             color: on ? "#fff" : "var(--muted)",
@@ -1381,6 +1402,23 @@ function GroupChip({
           {count}
         </span>
       </button>
+      {onPin && (
+        <button
+          type="button"
+          onClick={onPin}
+          aria-pressed={pinned}
+          aria-label={`${pinLabel ?? "Pin"} ${name}`}
+          title={pinLabel}
+          className="inline-flex h-full items-center rounded-r-full border px-2 py-1 text-[0.68rem] transition"
+          style={{
+            background: pinned ? "var(--ink)" : "var(--card)",
+            borderColor: pinned ? "var(--ink)" : "var(--line)",
+            color: pinned ? "var(--paper)" : "var(--almond)",
+          }}
+        >
+          ★
+        </button>
+      )}
       {onRename && (
         /* Always visible, like the cross: a hover-only control is
            unreachable on a phone. */
