@@ -26,9 +26,12 @@ import {
   emptyBrew,
   flavorColor,
   labelTitle,
+  pourLabel,
   restWindow,
+  stepTimeLabel,
 } from "@/lib/types";
 import { brewFromTemplate } from "@/lib/brewTemplates";
+import { type ParsedRecipe, parseRecipe } from "@/lib/recipeParse";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
 
@@ -41,6 +44,9 @@ export default function LabelEditor({ id }: { id: string }) {
   const [groups, setGroups] = useState<LabelGroup[]>([]);
   const [customProcess, setCustomProcess] = useState(false);
   const [processDraft, setProcessDraft] = useState("");
+  /** Paste recipe panel, anchored next to Add method. */
+  const [paste, setPaste] = useState<string | null>(null);
+  const [parsed, setParsed] = useState<ParsedRecipe | null>(null);
   /**
    * The brew methods are long enough to deserve their own screen. `?view=brews`
    * opens straight on them, which is what the brew guide links to, and
@@ -649,28 +655,158 @@ export default function LabelEditor({ id }: { id: string }) {
 
           {view === "brews" && (
           <section className="panel p-4">
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="section-title">
                 {tr("secBrews")} ({label.brews.length}/{MAX_BREWS})
               </h2>
-              {/* Only your own methods carry a cross; a built-in one is reset
-                  with Fill starter recipe instead. */}
-              <MethodPicker
-                label={tr("addMethod")}
-                blankLabel={tr("blankMethod")}
-                starters={METHOD_PRESETS}
-                saved={savedMethods}
-                disabled={label.brews.length >= MAX_BREWS}
-                startersLabel={tr("startersGroup")}
-                savedLabel={tr("savedGroup")}
-                forgetLabel={tr("forgetMethod")}
-                onBlank={addBrew}
-                onPick={addTemplatedBrew}
-                onForget={(name) => {
-                  if (confirm(`${tr("forgetMethodQ")} "${name}"`)) forgetMethod(name);
-                }}
-              />
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  className="btn text-xs"
+                  title={tr("pasteRecipeHint")}
+                  onClick={() => {
+                    setParsed(null);
+                    setPaste(paste === null ? "" : null);
+                  }}
+                >
+                  {tr("pasteRecipe")}
+                </button>
+                {/* Only your own methods carry a cross; a built-in one is reset
+                    with Fill starter recipe instead. */}
+                <MethodPicker
+                  label={tr("addMethod")}
+                  blankLabel={tr("blankMethod")}
+                  starters={METHOD_PRESETS}
+                  saved={savedMethods}
+                  disabled={label.brews.length >= MAX_BREWS}
+                  startersLabel={tr("startersGroup")}
+                  savedLabel={tr("savedGroup")}
+                  forgetLabel={tr("forgetMethod")}
+                  onBlank={addBrew}
+                  onPick={addTemplatedBrew}
+                  onForget={(name) => {
+                    if (confirm(`${tr("forgetMethodQ")} "${name}"`)) forgetMethod(name);
+                  }}
+                />
+              </div>
             </div>
+            {paste !== null && (
+              <div className="mb-3 rounded-xl border border-line bg-paper/60 p-3">
+                <p className="mb-2 text-xs text-muted">{tr("pasteRecipeHint")}</p>
+                <textarea
+                  className="input min-h-28 w-full font-mono text-xs leading-relaxed"
+                  placeholder={tr("pasteRecipePlaceholder")}
+                  value={paste}
+                  autoFocus
+                  onChange={(e) => {
+                    setPaste(e.target.value);
+                    setParsed(null);
+                  }}
+                />
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    className="btn text-xs"
+                    disabled={!paste.trim()}
+                    onClick={() => setParsed(parseRecipe(paste))}
+                  >
+                    {tr("readFromPaste")}
+                  </button>
+                  {parsed && parsed.found.length > 0 && (
+                    <button
+                      type="button"
+                      className="btn btn-primary text-xs"
+                      onClick={() => {
+                        const base = activeBrew ? { ...activeBrew } : emptyBrew();
+                        if (parsed.name) base.name = parsed.name;
+                        if (parsed.waterTempC) base.waterTempC = parsed.waterTempC;
+                        if (parsed.doseG) base.doseG = parsed.doseG;
+                        if (parsed.yieldG) base.yieldG = parsed.yieldG;
+                        if (parsed.grinderBrand) base.grinderBrand = parsed.grinderBrand;
+                        if (parsed.grinderModel) base.grinderModel = parsed.grinderModel;
+                        if (parsed.grind) base.grind = parsed.grind;
+                        if (parsed.totalTime) base.totalTime = parsed.totalTime;
+                        if (parsed.steps.length) base.steps = parsed.steps;
+                        if (activeBrew) {
+                          setBrew(activeIndex, base);
+                        } else {
+                          update({ brews: [...label.brews, base] });
+                          setPickedBrew(base.id);
+                        }
+                        setPaste(null);
+                        setParsed(null);
+                      }}
+                    >
+                      {tr("applyPaste")}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-ghost text-xs"
+                    onClick={() => {
+                      setPaste(null);
+                      setParsed(null);
+                    }}
+                  >
+                    {tr("cancel")}
+                  </button>
+                </div>
+
+                {parsed && (
+                  <div className="mt-3 border-t border-line pt-2 text-xs">
+                    {parsed.found.length === 0 ? (
+                      <p className="text-muted">{tr("pasteNothingFound")}</p>
+                    ) : (
+                      <>
+                        <p className="mb-1 font-semibold uppercase tracking-[0.08em] text-muted">
+                          {tr("pasteFoundLabel")}
+                        </p>
+                        <ul className="flex flex-wrap gap-x-4 gap-y-0.5 font-mono">
+                          {parsed.name && (
+                            <li>
+                              {tr("method")}: {parsed.name}
+                            </li>
+                          )}
+                          {parsed.waterTempC && <li>{tr("fWaterC")}: {parsed.waterTempC}</li>}
+                          {parsed.doseG && <li>{tr("fDoseG")}: {parsed.doseG}</li>}
+                          {parsed.yieldG && <li>{tr("fYieldG")}: {parsed.yieldG}</li>}
+                          {(parsed.grinderBrand || parsed.grind) && (
+                            <li>
+                              {tr("grind")}:{" "}
+                              {[parsed.grinderBrand, parsed.grinderModel, parsed.grind]
+                                .filter(Boolean)
+                                .join(" ")}
+                            </li>
+                          )}
+                          {parsed.totalTime && <li>{tr("fTime")}: {parsed.totalTime}</li>}
+                        </ul>
+                        {parsed.steps.length > 0 && (
+                          <ol className="mt-1.5 flex flex-col gap-0.5">
+                            {parsed.steps.map((step, i) => (
+                              <li key={step.id} className="flex gap-2">
+                                <span className="font-mono text-muted">{i + 1}.</span>
+                                <span className="flex-1">{step.text}</span>
+                                <span className="font-mono text-muted">
+                                  {[pourLabel(parsed.steps, i), stepTimeLabel(step)]
+                                    .filter(Boolean)
+                                    .join("  ")}
+                                </span>
+                              </li>
+                            ))}
+                          </ol>
+                        )}
+                        {parsed.found.includes("totalsSplit") && (
+                          <p className="mt-1.5 text-muted">{tr("totalsSplitNote")}</p>
+                        )}
+                        {activeBrew && (
+                          <p className="mt-1.5 text-muted">{tr("pasteOverwrites")}</p>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
             <p className="mb-3 text-xs text-muted">{tr("templateHint")}</p>
             {label.brews.length > 0 && (
               <div className="mb-3 flex flex-wrap gap-2" role="tablist">

@@ -35,15 +35,53 @@ function num(value: string | undefined): string {
 /** Lines that open a step: "1.", "2)", "Step 3", "ขั้นที่ 4", "-", "•". */
 const STEP_LINE = /^\s*(?:(?:step|ขั้น(?:ที่)?)\s*)?(\d{1,2})\s*[.)］:]\s*|^\s*[-•*]\s*/i;
 
+/** Top-level metadata headers that should not be absorbed into a preceding step. */
+const META_HEADER =
+  /^\s*(?:method|brew\s*method|dose|yield|water|temp(?:erature)?|grind(?:er|size)?|ratio|total\s*time|อุณหภูมิ|ผง|กาแฟ|น้ำรวม|เครื่องบด|เบอร์บด|เวลารวม)\s*[:：]/i;
+
+type StepBlock = { head: string; extra: string[] };
+
+/**
+ * Split the recipe into top-level metadata lines and multi-line step blocks.
+ * A step starts on `STEP_LINE` and absorbs immediately following non-blank
+ * continuation lines (like `   0:40 - 1:10 | 85 g (130)`) until a blank line,
+ * another step, or an explicit metadata header.
+ */
+function partitionLines(allLines: string[]): { metaLines: string[]; blocks: StepBlock[] } {
+  const metaLines: string[] = [];
+  const blocks: StepBlock[] = [];
+  let current: StepBlock | null = null;
+
+  for (const line of allLines) {
+    if (!line.trim()) {
+      current = null;
+      continue;
+    }
+    if (STEP_LINE.test(line)) {
+      current = { head: line, extra: [] };
+      blocks.push(current);
+      continue;
+    }
+    if (current && !META_HEADER.test(line)) {
+      current.extra.push(line);
+      continue;
+    }
+    current = null;
+    metaLines.push(line);
+  }
+  return { metaLines, blocks };
+}
+
 export function parseRecipe(raw: string): ParsedRecipe {
   const text = raw.replace(/\r/g, "");
   const allLines = text.split("\n");
+  const { metaLines, blocks } = partitionLines(allLines);
   /**
-   * Every line that is not a step. Reading the whole text meant "Add 50 g
-   * water" in step one was taken for the water total; reading only the lines
-   * above the steps missed a grinder noted underneath them.
+   * Every line that is not part of a step (neither the step line nor its
+   * continuation lines like `0:00 - 0:40 | 45 g`). Keeps step numbers out of
+   * top-level dose/yield/name detection.
    */
-  const meta = allLines.filter((l) => !STEP_LINE.test(l)).join("\n");
+  const meta = metaLines.join("\n");
   const found: string[] = [];
   const mark = (key: string) => {
     if (!found.includes(key)) found.push(key);
@@ -143,14 +181,43 @@ export function parseRecipe(raw: string): ParsedRecipe {
   }
 
   /* ---- steps ---- */
-  const lines = text.split("\n");
   const steps: BrewStep[] = [];
-  for (const line of lines) {
-    if (!STEP_LINE.test(line)) continue;
-    let rest = line.replace(STEP_LINE, "").trim();
-    if (!rest) continue;
+  const explicitAddedFlags: boolean[] = [];
 
-    const clocks = [...rest.matchAll(CLOCK)].map((m) => m[1]);
+  const addedWithTotalRe = new RegExp(
+    String.raw`\+?\s*(${NUM})${grams}\s*[(\[（]\s*(?:total\s*|รวม\s*)?(${NUM})(?:${grams})?\s*[)\]）]`,
+    "i",
+  );
+  const pipeWaterRe = new RegExp(String.raw`\|\s*\+?\s*(${NUM})${grams}`, "i");
+  const anyWaterRe = new RegExp(String.raw`(${NUM})${grams}`, "i");
+
+  const stripTimingAndPipeWater = (s: string) =>
+    s
+      .replace(new RegExp(String.raw`\|\s*\+?\s*${NUM}${grams}(?:\s*[(\[（][^)\]）]*[)\]）])?`, "gi"), " ")
+      .replace(addedWithTotalRe, " ")
+      .replace(/\b\d{1,2}:\d{2}\s*[–\-—~]\s*\d{1,2}:\d{2}\b/g, " ")
+      .replace(/\b\d{1,2}:\d{2}\b/g, " ")
+      .replace(/[(（]\s*[)）]/g, " ")
+      .replace(/\s*\|\s*/g, " ")
+      .replace(/\s{2,}/g, " ")
+      .trim()
+      // "…cap and flip at", "…จบที่" — the clock they pointed to has moved out.
+      .replace(/[\s,;·|—–-]*(?:\b(?:at|by|until)\b|จบที่|ที่|เมื่อ|ตอน)\s*$/i, "")
+      .replace(/^[\s,;·|—–-]+|[\s,;·|—–-]+$/g, "")
+      .trim();
+
+  for (const block of blocks) {
+    const headRaw = block.head.replace(STEP_LINE, "").trim();
+    const extraRaw = block.extra.map((l) => l.trim()).filter(Boolean).join(" ");
+    const combined = extraRaw ? `${headRaw} ${extraRaw}` : headRaw;
+    if (!combined) continue;
+
+    // Prefer clocks on continuation lines (e.g. `0:40 - 1:10 | 85 g (130)`),
+    // falling back to clocks inline on the step heading.
+    const extraClocks = [...extraRaw.matchAll(CLOCK)].map((m) => m[1]);
+    const clocks = extraClocks.length
+      ? extraClocks
+      : [...headRaw.matchAll(CLOCK)].map((m) => m[1]);
     let startAt = "";
     let endAt = "";
     if (clocks.length >= 2) {
@@ -160,38 +227,55 @@ export function parseRecipe(raw: string): ParsedRecipe {
       endAt = clocks[0];
     }
 
-    const water = rest.match(new RegExp(String.raw`(${NUM})${grams}`, "i"));
-    const waterG = water ? num(water[1]) : "";
+    // Water extraction priority:
+    // 1. Explicit added + cumulative total: "85 g (130)" → added is 85, never split again.
+    // 2. Pipe-separated figure on the timing line: "0:00 - 0:40 | 45 g" → 45.
+    // 3. Any gram figure in continuation lines, then in the heading line.
+    let waterG = "";
+    let explicitAdded = false;
+    const addedWithTotal = extraRaw.match(addedWithTotalRe) ?? headRaw.match(addedWithTotalRe);
+    if (addedWithTotal) {
+      waterG = num(addedWithTotal[1]);
+      explicitAdded = true;
+    } else {
+      const piped = extraRaw.match(pipeWaterRe) ?? headRaw.match(pipeWaterRe);
+      if (piped) {
+        waterG = num(piped[1]);
+      } else {
+        const plain = extraRaw.match(anyWaterRe) ?? headRaw.match(anyWaterRe);
+        if (plain) waterG = num(plain[1]);
+      }
+    }
 
-    // Leave the sentence, drop the figures that now live in their own fields.
-    rest = rest
-      .replace(/\b\d{1,2}:\d{2}\s*[–\-—~]\s*\d{1,2}:\d{2}\b/g, " ")
-      .replace(/\b\d{1,2}:\d{2}\b/g, " ")
-      .replace(/[(（]\s*[)）]/g, " ")
-      .replace(/\s{2,}/g, " ")
-      .trim()
-      // "…cap and flip at", "…จบที่" — the clock they pointed to has moved out.
-      .replace(/[\s,;·|—–-]*(?:\b(?:at|by|until)\b|จบที่|ที่|เมื่อ|ตอน)\s*$/i, "")
-      .replace(/[\s,;·|—–-]+$/, "")
-      .trim();
+    // Clean the step description: keep the heading prose, plus any non-metadata
+    // prose from continuation lines, and tidy `(Bloom):` → `Bloom:`.
+    const cleanHead = stripTimingAndPipeWater(headRaw).replace(
+      /^\(([^()]{1,24})\)\s*:/,
+      "$1:",
+    );
+    const cleanExtra = stripTimingAndPipeWater(extraRaw);
+    const rest = [cleanHead, cleanExtra].filter(Boolean).join(" ").trim();
+    if (!rest && !startAt && !endAt && !waterG) continue;
 
     steps.push({ ...emptyStep(), text: rest, startAt, endAt, waterG });
+    explicitAddedFlags.push(explicitAdded);
   }
   if (steps.length) mark("steps");
 
   /* ---- water figures: what each step pours is what we store ---- */
   const figures = steps.map((s) => parseFloat(s.waterG)).filter((n) => Number.isFinite(n));
   const rising = figures.every((n, i) => i === 0 || n >= figures[i - 1]);
+  const hasExplicitAdded = explicitAddedFlags.some(Boolean);
   /**
    * Rising figures are not proof of running totals — "add 50, add 70, add 90"
-   * rises too — so the wording decides it. Arithmetic cannot: a recipe whose
-   * pours genuinely run 50 then 175 sums to exactly the 225 it declares, and
-   * rewriting those figures would be changing numbers the person can read.
+   * rises too — so the wording decides it. When any step already gave an
+   * explicit pour + running total like `85 g (130)`, the figures are already
+   * per-step pours and must not be split a second time.
    */
   const stepWords = steps.map((s) => s.text).join(" ");
   const saysAdd = /\b(?:add|another|more)\b|เพิ่ม|อีก/i.test(stepWords);
   const saysUpTo = /\b(?:to|until)\b|ถึง|รวม/i.test(stepWords);
-  if (figures.length > 1 && rising && saysUpTo && !saysAdd) {
+  if (!hasExplicitAdded && figures.length > 1 && rising && saysUpTo && !saysAdd) {
     // Written as running totals — keep what each step actually pours.
     let prev = 0;
     for (const step of steps) {
@@ -206,7 +290,7 @@ export function parseRecipe(raw: string): ParsedRecipe {
 
   /* ---- total time ---- */
   let totalTime = "";
-  const declared = text.match(
+  const declared = meta.match(
     /(?:total|รวม|จบ(?:ที่)?|finish(?:es)?(?:\s*at)?|ends?\s*at)\D{0,10}(\d{1,2}:\d{2})/i,
   );
   if (declared) {
@@ -229,8 +313,8 @@ export function parseRecipe(raw: string): ParsedRecipe {
     name = preset;
     mark("name");
   } else {
-    const first = lines.map((l) => l.trim()).find(Boolean) ?? "";
-    if (first && first.length <= 40 && !STEP_LINE.test(first)) {
+    const first = metaLines.map((l) => l.trim()).find(Boolean) ?? "";
+    if (first && first.length <= 40) {
       name = first;
       mark("name");
     }
