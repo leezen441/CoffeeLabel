@@ -281,6 +281,8 @@ export type CoffeeLabel = {
   netWeight: string;
   /** starred in the library — a bag that brewed well and is worth repeating */
   favorite: boolean;
+  /** optional compressed square photo of the coffee bag (data URL, "" when unset) */
+  photo: string;
   brews: BrewMethod[];
   /** resting window; 0/0 means derive it from the process */
   showRest: boolean;
@@ -806,6 +808,7 @@ export function emptyLabel(): CoffeeLabel {
     tastingNotes: [],
     netWeight: "",
     favorite: false,
+    photo: "",
     showRest: true,
     restFrom: 0,
     restTo: 0,
@@ -906,6 +909,7 @@ export function normalizeLabel(raw: Partial<CoffeeLabel> & { id: string }): Coff
   return {
     ...base,
     ...rest,
+    photo: typeof raw.photo === "string" ? raw.photo : "",
     brewSize,
     brewCustomW,
     brewCustomH,

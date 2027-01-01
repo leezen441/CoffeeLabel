@@ -32,6 +32,7 @@ import {
 } from "@/lib/types";
 import { brewFromTemplate } from "@/lib/brewTemplates";
 import { type ParsedRecipe, parseRecipe } from "@/lib/recipeParse";
+import { makeBagPhoto } from "@/lib/scan";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
 
@@ -44,6 +45,7 @@ export default function LabelEditor({ id }: { id: string }) {
   const [groups, setGroups] = useState<LabelGroup[]>([]);
   const [customProcess, setCustomProcess] = useState(false);
   const [processDraft, setProcessDraft] = useState("");
+  const photoInputRef = useRef<HTMLInputElement>(null);
   /** Paste recipe panel, anchored next to Add method. */
   const [paste, setPaste] = useState<string | null>(null);
   const [parsed, setParsed] = useState<ParsedRecipe | null>(null);
@@ -272,6 +274,69 @@ export default function LabelEditor({ id }: { id: string }) {
             <>
           <section className="panel p-4">
             <h2 className="section-title mb-3">{tr("secCoffee")}</h2>
+
+            {/* Optional coffee bag photo shown on the library list card */}
+            <div className="mb-4 flex items-center gap-4 rounded-xl bg-surface/70 p-3">
+              <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line bg-paper">
+                {label.photo ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={label.photo}
+                    alt={labelTitle(label)}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true">
+                    <g transform="rotate(-32 12 12)">
+                      <ellipse cx="12" cy="12" rx="6.6" ry="9.8" fill="none" stroke="#9E8975" strokeWidth="1.5" />
+                      <path d="M12 3.2c-3 4.2-3 13.4 0 17.6" fill="none" stroke="#9E8975" strokeWidth="1.4" strokeLinecap="round" />
+                    </g>
+                  </svg>
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold uppercase tracking-[0.1em] text-muted">
+                  {tr("fBagPhoto")}
+                </p>
+                <p className="mt-0.5 text-xs text-muted/85">{tr("bagPhotoHint")}</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <input
+                    ref={photoInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = "";
+                      if (!f) return;
+                      try {
+                        const dataUrl = await makeBagPhoto(f);
+                        update({ photo: dataUrl });
+                      } catch {
+                        // ignore unreadable image
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="btn text-xs"
+                    onClick={() => photoInputRef.current?.click()}
+                  >
+                    {label.photo ? tr("changePhoto") : tr("uploadPhoto")}
+                  </button>
+                  {label.photo && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost text-xs"
+                      onClick={() => update({ photo: "" })}
+                    >
+                      {tr("removePhoto")}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="field">
                 <span>{tr("fRoaster")}</span>

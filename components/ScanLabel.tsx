@@ -6,6 +6,7 @@ import {
   type ScanError,
   type ScanProvider,
   labelFromScan,
+  makeBagPhoto,
   rotateImage,
   scanLabelInput,
   shrinkImage,
@@ -110,13 +111,16 @@ export default function ScanLabel({
     if (picked.length === 0) return;
     setStage({ at: "working", via: "ai", progress: 0 });
     try {
-      const images = await Promise.all(picked.map((p) => shrinkImage(p.file)));
+      const [images, bagPhoto] = await Promise.all([
+        Promise.all(picked.map((p) => shrinkImage(p.file))),
+        makeBagPhoto(picked[0].file).catch(() => ""),
+      ]);
       const res = await scanLabelInput({ images, hints: correctionHints() });
       if (res.ok) {
         setStage({
           at: "review",
           scan: res.result,
-          draft: labelFromScan(res.result),
+          draft: { ...labelFromScan(res.result), photo: bagPhoto },
           photos: picked.map((p) => p.thumb),
           photoIndex: 0,
           via: res.provider,
@@ -146,7 +150,7 @@ export default function ScanLabel({
       setStage({
         at: "review",
         scan: local.result,
-        draft: labelFromScan(local.result),
+        draft: { ...labelFromScan(local.result), photo: bagPhoto },
         photos: rotatedThumbs,
         photoIndex: 0,
         via: "device",

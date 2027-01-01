@@ -22,9 +22,12 @@ import {
   type RestStatus,
   REST_STATUS_META,
   ROAST_LEVELS,
+  ROAST_PALETTES,
   emptyGroup,
+  formatWeight,
   labelSize,
   labelTitle,
+  processText,
   restStatus,
   uid,
 } from "@/lib/types";
@@ -497,7 +500,7 @@ export default function LibraryPage() {
     <div className="flex-1 bg-paper pb-24">
       {/* MOYA-style centered editorial header */}
       <header className="sticky top-0 z-20 border-b border-line/70 bg-paper/95 backdrop-blur-sm">
-        <div className="mx-auto grid max-w-5xl grid-cols-[1fr_auto_1fr] items-center px-5 py-3.5">
+        <div className="mx-auto grid max-w-2xl grid-cols-[1fr_auto_1fr] items-center px-5 py-3.5">
           <div className="flex items-center">
             <button
               type="button"
@@ -540,7 +543,7 @@ export default function LibraryPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-5 pt-5 pb-6">
+      <main className="mx-auto max-w-2xl px-5 pt-5 pb-6">
         {/* Greeting + Featured Hero Card (hidden while searching so results stay front-and-center) */}
         {!query.trim() && isAllActive && featured && (
           <section className="mb-7">
@@ -589,13 +592,26 @@ export default function LibraryPage() {
                   href={`/b/${featured.id}`}
                   prefetch={false}
                   aria-label={`Open ${labelTitle(featured)}`}
-                  className="mx-auto block w-full max-w-[270px] rounded-xl bg-card p-2.5 shadow-sm transition hover:scale-[1.01]"
+                  className={
+                    featured.photo
+                      ? "mx-auto block aspect-square w-full max-w-[200px] overflow-hidden rounded-2xl bg-paper shadow-sm transition hover:scale-[1.01]"
+                      : "mx-auto block w-full max-w-[240px] rounded-xl bg-card p-2.5 shadow-sm transition hover:scale-[1.01]"
+                  }
                 >
-                  <LazySticker
-                    label={featured}
-                    eager
-                    qrUrl={origin ? `${origin}/b/${featured.id}` : undefined}
-                  />
+                  {featured.photo ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={featured.photo}
+                      alt={labelTitle(featured)}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <LazySticker
+                      label={featured}
+                      eager
+                      qrUrl={origin ? `${origin}/b/${featured.id}` : undefined}
+                    />
+                  )}
                 </Link>
               </div>
             </div>
@@ -819,97 +835,165 @@ export default function LibraryPage() {
         )}
 
         {labels && labels.length > 0 && (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {filtered.map((label, index) => {
+          <div className="flex flex-col gap-3">
+            {filtered.map((label) => {
               const rest = restStatus(label);
               const restMeta =
                 rest.status === "unknown" ? null : REST_STATUS_META[rest.status];
               const named = label.brews.filter((b) => b.name.trim());
-              const thumbCls = `block w-full pt-10 ${
-                named.length > 0 ? "pb-3" : "pb-9"
-              } px-3.5 text-left`;
-              const thumb = (
-                <LazySticker
-                  label={label}
-                  eager={index < 6}
-                  qrUrl={origin ? `${origin}/b/${label.id}` : undefined}
-                />
-              );
               const cardGroup = groups.find((x) => x.id === label.groupId);
+              const roastPalette = ROAST_PALETTES[label.roastLevel] ?? ROAST_PALETTES[3];
+              const roastInfo = ROAST_LEVELS[label.roastLevel] ?? ROAST_LEVELS[3];
+              const metaLine = [
+                label.origin.trim(),
+                processText(label),
+                label.netWeight ? formatWeight(label.netWeight) : "",
+              ]
+                .filter(Boolean)
+                .join(" · ");
+              const notesLine = label.tastingNotes.slice(0, 3).join(" · ");
+
               return (
-              <article
-                key={label.id}
-                className="relative flex flex-col overflow-hidden rounded-2xl border border-almond/20 bg-surface/75 transition hover:border-almond/45"
-              >
-                {/* Tapping any card consistently opens that bean's page. */}
-                <Link
-                  href={`/b/${label.id}`}
-                  prefetch={false}
-                  className={thumbCls}
-                  aria-label={`Open ${labelTitle(label)}`}
+                <article
+                  key={label.id}
+                  className="relative flex items-center gap-3.5 overflow-hidden rounded-2xl border border-almond/20 bg-surface/85 p-3 transition hover:border-almond/45"
                 >
-                  {thumb}
-                </Link>
-                {named.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 pb-3 pl-3.5 pr-10">
-                    {named.map((b) => (
-                      <Link
-                        key={b.id}
-                        href={`/b/${label.id}?brew=${b.id}`}
-                        prefetch={false}
-                        className="max-w-full truncate rounded-full border border-line bg-card px-3 py-1 text-xs font-semibold text-muted transition hover:border-brand hover:text-brand"
-                      >
-                        {b.name.trim()}
-                      </Link>
-                    ))}
-                  </div>
-                )}
-
-                {restMeta && (
-                  <span
-                    className="absolute left-3 top-2.5 z-10 rounded-full px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-[0.06em] text-white shadow-sm"
-                    style={{ background: restMeta.color }}
-                    title={`${restMeta.label} · day ${rest.age} of ${rest.from}–${rest.to}`}
+                  {/* Left: Square coffee photo (or editorial coffee-bag emblem when no photo yet) */}
+                  <Link
+                    href={`/b/${label.id}`}
+                    prefetch={false}
+                    aria-label={`Open ${labelTitle(label)}`}
+                    className="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-paper sm:h-28 sm:w-28"
                   >
-                    {rest.status === "resting"
-                      ? tr("daysToGoPre") + rest.daysToPeak + tr("daysToGo")
-                      : rest.status === "peak"
-                        ? tr("ready")
-                        : tr("pastPeak")}
-                  </span>
-                )}
+                    {label.photo ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={label.photo}
+                        alt={labelTitle(label)}
+                        loading="lazy"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div
+                        className="flex h-full w-full flex-col items-center justify-center gap-1.5 px-2 text-center"
+                        style={{ background: roastPalette.paper }}
+                      >
+                        <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+                          <g transform="rotate(-32 12 12)">
+                            <ellipse
+                              cx="12"
+                              cy="12"
+                              rx="6.6"
+                              ry="9.8"
+                              fill={roastPalette.bean}
+                            />
+                            <path
+                              d="M12 3.2c-3 4.2-3 13.4 0 17.6"
+                              fill="none"
+                              stroke={roastPalette.paper}
+                              strokeWidth="1.6"
+                              strokeLinecap="round"
+                            />
+                          </g>
+                        </svg>
+                        <span
+                          className="text-[0.58rem] font-semibold uppercase tracking-[0.12em]"
+                          style={{ color: roastPalette.muted }}
+                        >
+                          {roastInfo.name}
+                        </span>
+                      </div>
+                    )}
+                  </Link>
 
-                {/* Star at top-right corner, borderless so the sticker uses full width. */}
-                <button
-                  type="button"
-                  title={label.favorite ? tr("removeFavorite") : tr("addFavorite")}
-                  aria-label={`${
-                    label.favorite ? tr("removeFavorite") : tr("addFavorite")
-                  }: ${labelTitle(label)}`}
-                  aria-pressed={label.favorite}
-                  className={`absolute right-2 top-2 z-10 ${CORNER_BTN_CLS}`}
-                  style={label.favorite ? { color: STAR_ON } : undefined}
-                  onClick={() => toggleFavorite(label)}
-                >
-                  <StarIcon filled={label.favorite} />
-                </button>
+                  {/* Right: Coffee details */}
+                  <div className="min-w-0 flex-1 pr-7">
+                    <Link
+                      href={`/b/${label.id}`}
+                      prefetch={false}
+                      className="block text-left"
+                    >
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {label.roaster.trim() && (
+                          <span className="truncate text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-muted">
+                            {label.roaster.trim()}
+                          </span>
+                        )}
+                        {restMeta && (
+                          <span
+                            className="inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[0.58rem] font-semibold uppercase tracking-[0.06em] text-paper"
+                            style={{ background: restMeta.color }}
+                            title={`${restMeta.label} · day ${rest.age} of ${rest.from}–${rest.to}`}
+                          >
+                            {rest.status === "resting"
+                              ? tr("daysToGoPre") + rest.daysToPeak + tr("daysToGo")
+                              : rest.status === "peak"
+                                ? tr("ready")
+                                : tr("pastPeak")}
+                          </span>
+                        )}
+                      </div>
 
-                {/* Three dots at bottom-right corner, borderless. */}
-                <button
-                  type="button"
-                  title={tr("moreActions")}
-                  aria-label={`${tr("moreActions")}: ${labelTitle(label)}`}
-                  className={`absolute right-1.5 bottom-1.5 z-10 ${CORNER_BTN_CLS}`}
-                  style={cardGroup ? { color: cardGroup.color } : undefined}
-                  onClick={(e) => {
-                    const r = e.currentTarget.getBoundingClientRect();
-                    const y = Math.min(r.bottom + 6, window.innerHeight - 260);
-                    setMenu({ label, mode: "actions", x: r.right, y: Math.max(12, y) });
-                  }}
-                >
-                  <MoreIcon />
-                </button>
-              </article>
+                      <h3 className="mt-0.5 truncate font-serif text-lg leading-snug font-semibold text-ink sm:text-[1.25rem]">
+                        {labelTitle(label)}
+                      </h3>
+
+                      {metaLine && (
+                        <p className="mt-0.5 truncate text-xs text-muted">{metaLine}</p>
+                      )}
+
+                      {notesLine && (
+                        <p className="mt-1 truncate text-[0.72rem] text-almond">{notesLine}</p>
+                      )}
+                    </Link>
+
+                    {named.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {named.map((b) => (
+                          <Link
+                            key={b.id}
+                            href={`/b/${label.id}?brew=${b.id}`}
+                            prefetch={false}
+                            className="max-w-full truncate rounded-full border border-almond/35 bg-paper px-2.5 py-0.5 text-[0.68rem] font-semibold text-muted transition hover:border-ink hover:text-ink"
+                          >
+                            {b.name.trim()}
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Star at top-right corner, borderless */}
+                  <button
+                    type="button"
+                    title={label.favorite ? tr("removeFavorite") : tr("addFavorite")}
+                    aria-label={`${
+                      label.favorite ? tr("removeFavorite") : tr("addFavorite")
+                    }: ${labelTitle(label)}`}
+                    aria-pressed={label.favorite}
+                    className={`absolute right-1.5 top-1.5 z-10 ${CORNER_BTN_CLS}`}
+                    style={label.favorite ? { color: STAR_ON } : undefined}
+                    onClick={() => toggleFavorite(label)}
+                  >
+                    <StarIcon filled={label.favorite} />
+                  </button>
+
+                  {/* Three dots at bottom-right corner, borderless */}
+                  <button
+                    type="button"
+                    title={tr("moreActions")}
+                    aria-label={`${tr("moreActions")}: ${labelTitle(label)}`}
+                    className={`absolute right-1.5 bottom-1.5 z-10 ${CORNER_BTN_CLS}`}
+                    style={cardGroup ? { color: cardGroup.color } : undefined}
+                    onClick={(e) => {
+                      const r = e.currentTarget.getBoundingClientRect();
+                      const y = Math.min(r.bottom + 6, window.innerHeight - 260);
+                      setMenu({ label, mode: "actions", x: r.right, y: Math.max(12, y) });
+                    }}
+                  >
+                    <MoreIcon />
+                  </button>
+                </article>
               );
             })}
           </div>

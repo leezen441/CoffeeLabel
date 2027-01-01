@@ -142,11 +142,51 @@ export function labelFromScan(scan: ScanResult): CoffeeLabel {
 
 /**
  * A small copy of the photo, to show beside the fields while they are checked.
- * It lives in the dialog's state and goes when the dialog does — nothing about
- * a photo is ever written to a label, to storage, or to the database.
+ * It lives in the dialog's state and goes when the dialog does.
  */
 export function thumbnail(file: File): Promise<string> {
   return shrinkImage(file, 640);
+}
+
+/**
+ * Center-crop a coffee bag photo into a compact square JPEG (~15–25 KB)
+ * suitable for storing on the label and displaying in the library list.
+ */
+export async function makeBagPhoto(file: File, side = 360): Promise<string> {
+  const drawSquare = (src: CanvasImageSource, sw: number, sh: number): string => {
+    const crop = Math.min(sw, sh);
+    const sx = Math.round((sw - crop) / 2);
+    const sy = Math.round((sh - crop) / 2);
+    const canvas = document.createElement("canvas");
+    canvas.width = side;
+    canvas.height = side;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("no canvas");
+    ctx.drawImage(src, sx, sy, crop, crop, 0, 0, side, side);
+    return canvas.toDataURL("image/jpeg", 0.78);
+  };
+
+  try {
+    const bitmap = await createImageBitmap(file);
+    try {
+      return drawSquare(bitmap, bitmap.width, bitmap.height);
+    } finally {
+      bitmap.close();
+    }
+  } catch {
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = reject;
+        el.src = objectUrl;
+      });
+      return drawSquare(img, img.naturalWidth, img.naturalHeight);
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
 }
 
 /** Turn a data URL by quarter turns, for a photo taken side-on. */
