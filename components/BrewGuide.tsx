@@ -182,38 +182,80 @@ export default function BrewGuide({
           </div>
           {/* The magnifier used to live on the library card. The peak line
               keeps the right-hand end of this row to itself. */}
-          <div className="mt-3 flex items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={() => setZooming(true)}
-              title={tr("viewSticker")}
-              aria-label={`${tr("viewSticker")}: ${labelTitle(label)}`}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition"
-              style={{
-                border: `1px solid ${theme.rule}`,
-                color: theme.muted,
-                background: "rgb(255 255 255 / 0.6)",
-              }}
-            >
-              <svg
-                width="17"
-                height="17"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setZooming(true)}
+                title={tr("viewSticker")}
+                aria-label={`${tr("viewSticker")}: ${labelTitle(label)}`}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition"
+                style={{
+                  border: `1px solid ${theme.rule}`,
+                  color: theme.muted,
+                  background: "rgb(255 255 255 / 0.6)",
+                }}
               >
-                <circle cx="10.5" cy="10.5" r="6.5" />
-                <path d="M15.5 15.5 20.5 20.5" />
-                <path d="M10.5 8v5M8 10.5h5" />
-              </svg>
-            </button>
+                <svg
+                  width="17"
+                  height="17"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="10.5" cy="10.5" r="6.5" />
+                  <path d="M15.5 15.5 20.5 20.5" />
+                  <path d="M10.5 8v5M8 10.5h5" />
+                </svg>
+              </button>
+              <Link
+                href={`/print/${label.id}`}
+                className="inline-flex h-9 items-center rounded-lg px-3 text-xs font-semibold transition"
+                style={{
+                  border: `1px solid ${theme.rule}`,
+                  color: theme.ink,
+                  background: "rgb(255 255 255 / 0.6)",
+                }}
+              >
+                {tr("printStickers")}
+              </Link>
+              <Link
+                href={`/editor/${label.id}?from=guide`}
+                className="inline-flex h-9 items-center rounded-lg px-3 text-xs font-semibold transition"
+                style={{
+                  border: `1px solid ${theme.rule}`,
+                  color: theme.ink,
+                  background: "rgb(255 255 255 / 0.6)",
+                }}
+              >
+                {tr("edit")}
+              </Link>
+            </div>
             <PeakStatus label={label} className="text-sm" />
           </div>
         </div>
+
+        {brews.length === 0 && (
+          <div
+            className="mt-6 flex flex-col items-center gap-3 rounded-2xl p-6 text-center"
+            style={{ border: `1px dashed ${theme.rule}`, background: "rgb(255 255 255 / 0.45)" }}
+          >
+            <p className="text-sm" style={{ color: theme.muted }}>
+              {tr("noRecipesYet")}
+            </p>
+            <Link
+              href={`/editor/${label.id}?view=brews&from=guide`}
+              className="rounded-xl px-4 py-2 text-sm font-semibold transition"
+              style={{ background: theme.accent, color: theme.paper }}
+            >
+              {tr("addFirstRecipe")}
+            </Link>
+          </div>
+        )}
 
         {brews.length > 0 && brew && (
           <>

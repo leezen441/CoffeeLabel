@@ -115,10 +115,14 @@ export default function LibraryPage() {
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [busy, setBusy] = useState(false);
   const [viewing, setViewing] = useState<CoffeeLabel | null>(null);
-  /** open "move to group" popover, anchored to the card's tag button */
-  const [menu, setMenu] = useState<{ label: CoffeeLabel; x: number; y: number } | null>(
-    null,
-  );
+  /** open card menu: either main actions ("actions") or group picker ("group") */
+  const [menu, setMenu] = useState<{
+    label: CoffeeLabel;
+    mode: "actions" | "group";
+    x: number;
+    y: number;
+  } | null>(null);
+  const [showFilters, setShowFilters] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const origin = useOrigin();
   const tr = makeT(useLang());
@@ -463,10 +467,16 @@ export default function LibraryPage() {
     }
   }
 
+  const extraFilterCount =
+    active.size +
+    (favoritesOnly ? 1 : 0) +
+    (method ? 1 : 0) +
+    (ready !== "all" && ready !== "peak" ? 1 : 0);
+
   return (
     <div className="flex-1">
       <header className="border-b border-line bg-card">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-5 py-4">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2.5 px-5 py-3.5">
           <div className="mr-auto flex items-center gap-3">
             <Logo />
             <div>
@@ -474,11 +484,7 @@ export default function LibraryPage() {
               <p className="text-xs text-muted">{tr("appTagline")}</p>
             </div>
           </div>
-          <StorageBadge mode={mode} tr={tr} />
           <LangToggle />
-          <button className="btn" onClick={addGroup} disabled={busy}>
-            {tr("newGroup")}
-          </button>
           <ScanLabel onUse={createFromScan} busy={busy} />
           <button className="btn btn-primary" onClick={createNew} disabled={busy}>
             {tr("newLabel")}
@@ -486,7 +492,7 @@ export default function LibraryPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-5 py-6">
+      <main className="mx-auto max-w-6xl px-5 py-5">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <input
             className="input w-full sm:w-auto sm:max-w-sm sm:flex-1"
@@ -494,124 +500,175 @@ export default function LibraryPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          {labels && (
-            <span className="text-xs text-muted">
-              {filtered.length} {tr("ofLabels")} {labels.length} {tr("labelsWord")}
-            </span>
-          )}
-          {favoriteCount > 0 && (
+          {labels && labels.length > 0 && (
             <button
-              onClick={() => setOnlyFavorites((on) => !on)}
-              aria-pressed={favoritesOnly}
-              className="inline-flex h-7 items-center gap-1 rounded-full border px-2 text-xs font-semibold transition"
+              type="button"
+              onClick={() => setReady(ready === "peak" ? "all" : "peak")}
+              aria-pressed={ready === "peak"}
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition"
               style={
-                favoritesOnly
-                  ? { background: STAR_ON, borderColor: STAR_ON, color: "#fff" }
+                ready === "peak"
+                  ? {
+                      background: REST_STATUS_META.peak.color,
+                      borderColor: REST_STATUS_META.peak.color,
+                      color: "#fff",
+                    }
                   : { borderColor: "var(--line)", color: "var(--muted)" }
               }
             >
-              <StarIcon filled />
-              {tr("favorites")}
-              <span className="tabular-nums opacity-80">{favoriteCount}</span>
+              {tr("drinkingNow")}
+              <span className="tabular-nums opacity-80">{readyCounts.peak}</span>
             </button>
           )}
-          {methods.length > 0 && (
-            /* A small button: the phone's own picker opens on tap, so the
-               button only has to say whether a method is picked, and which.
-               The real select lies invisibly on top to take the tap. */
-            <span
-              className="relative inline-flex h-7 items-center gap-1 rounded-full border px-2 text-xs font-semibold transition"
-              style={
-                method
-                  ? { background: "#2E6B4B", borderColor: "#2E6B4B", color: "#fff" }
-                  : { borderColor: "var(--line)", color: "var(--muted)" }
-              }
-              title={tr("filterByMethod")}
-            >
-              {method
-                ? methods.find(([key]) => key === method)?.[1].name
-                : tr("methodFilter")}
-              <span aria-hidden="true" className="text-[0.6rem] opacity-70">▾</span>
-              <select
-                className="absolute inset-0 cursor-pointer opacity-0"
-                value={method}
-                onChange={(e) => setMethod(e.target.value)}
-                aria-label={tr("filterByMethod")}
-              >
-                <option value="">{tr("allMethods")}</option>
-                {methods.map(([key, m]) => (
-                  <option key={key} value={key}>
-                    {m.name} ({m.count})
-                  </option>
-                ))}
-              </select>
+          <button
+            type="button"
+            onClick={() => setShowFilters((v) => !v)}
+            aria-expanded={showFilters}
+            className="inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition"
+            style={
+              showFilters || extraFilterCount > 0
+                ? { borderColor: "var(--brand)", color: "var(--brand)", background: "var(--brand-soft)" }
+                : { borderColor: "var(--line)", color: "var(--muted)" }
+            }
+          >
+            {tr("filters")}
+            {extraFilterCount > 0 && (
+              <span className="rounded-full bg-brand px-1.5 py-0.2 text-[0.65rem] text-white tabular-nums">
+                {extraFilterCount}
+              </span>
+            )}
+            <span aria-hidden="true" className="text-[0.65rem]">
+              {showFilters ? "▴" : "▾"}
             </span>
-          )}
-          {active.size > 0 && (
-            <button className="btn btn-ghost text-xs" onClick={() => saveGroups([])}>
-              {tr("clearFilter")}
-            </button>
+          </button>
+          {labels && (
+            <span className="ml-auto text-xs text-muted tabular-nums">
+              {filtered.length} / {labels.length}
+            </span>
           )}
         </div>
 
-        {(groups.length > 0 || (counts.get(UNGROUPED) ?? 0) > 0) && (
-          /* A wide gap on purpose: each chip's rename and delete buttons hang
-             over its edges, and at the usual spacing one chip's cross sits on
-             top of the next chip's pencil. */
-          <div className="mb-3 flex flex-wrap items-center gap-x-6 gap-y-3">
-            {groups.map((g) => (
-              <GroupChip
-                key={g.id}
-                name={g.name}
-                color={g.color}
-                count={counts.get(g.id) ?? 0}
-                on={active.has(g.id)}
-                onToggle={() => toggleGroup(g.id)}
-                onRename={() => renameGroup(g)}
-                onDelete={() => removeGroup(g)}
-              />
-            ))}
-            {(counts.get(UNGROUPED) ?? 0) > 0 && (
-              <GroupChip
-                name={tr("ungrouped")}
-                color="#8b7a68"
-                count={counts.get(UNGROUPED) ?? 0}
-                on={active.has(UNGROUPED)}
-                onToggle={() => toggleGroup(UNGROUPED)}
-              />
-            )}
-          </div>
-        )}
-
-        {/* Which bags are actually drinkable today. Picking none of these
-            means all of them, so the chip that is on toggles back off. */}
-        {labels && labels.length > 0 && (
-          <div className="mb-5 flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                ["peak", tr("drinkingNow"), readyCounts.peak],
-                ["resting", tr("resting"), readyCounts.resting],
-                ["past", tr("pastPeak"), readyCounts.past],
-              ] as const
-            ).map(([key, text, count]) => {
-              const on = ready === key;
-              const color = REST_STATUS_META[key].color;
-              return (
+        {showFilters && (
+          <div className="panel mb-4 flex flex-col gap-3 p-3.5">
+            <div className="flex flex-wrap items-center gap-2">
+              {favoriteCount > 0 && (
                 <button
-                  key={key}
-                  onClick={() => setReady(on ? "all" : key)}
-                  aria-pressed={on}
-                  className="rounded-full border px-3 py-1 text-xs font-semibold transition"
-                  style={{
-                    background: on ? color : "transparent",
-                    borderColor: on ? color : "var(--line)",
-                    color: on ? "#fff" : "var(--muted)",
+                  onClick={() => setOnlyFavorites((on) => !on)}
+                  aria-pressed={favoritesOnly}
+                  className="inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-xs font-semibold transition"
+                  style={
+                    favoritesOnly
+                      ? { background: STAR_ON, borderColor: STAR_ON, color: "#fff" }
+                      : { borderColor: "var(--line)", color: "var(--muted)" }
+                  }
+                >
+                  <StarIcon filled />
+                  {tr("favorites")}
+                  <span className="tabular-nums opacity-80">{favoriteCount}</span>
+                </button>
+              )}
+              {methods.length > 0 && (
+                <span
+                  className="relative inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-xs font-semibold transition"
+                  style={
+                    method
+                      ? { background: "#2E6B4B", borderColor: "#2E6B4B", color: "#fff" }
+                      : { borderColor: "var(--line)", color: "var(--muted)" }
+                  }
+                  title={tr("filterByMethod")}
+                >
+                  {method
+                    ? methods.find(([key]) => key === method)?.[1].name
+                    : tr("methodFilter")}
+                  <span aria-hidden="true" className="text-[0.6rem] opacity-70">▾</span>
+                  <select
+                    className="absolute inset-0 cursor-pointer opacity-0"
+                    value={method}
+                    onChange={(e) => setMethod(e.target.value)}
+                    aria-label={tr("filterByMethod")}
+                  >
+                    <option value="">{tr("allMethods")}</option>
+                    {methods.map(([key, m]) => (
+                      <option key={key} value={key}>
+                        {m.name} ({m.count})
+                      </option>
+                    ))}
+                  </select>
+                </span>
+              )}
+              {labels && labels.length > 0 &&
+                (
+                  [
+                    ["peak", tr("drinkingNow"), readyCounts.peak],
+                    ["resting", tr("resting"), readyCounts.resting],
+                    ["past", tr("pastPeak"), readyCounts.past],
+                  ] as const
+                ).map(([key, text, count]) => {
+                  const on = ready === key;
+                  const color = REST_STATUS_META[key].color;
+                  return (
+                    <button
+                      key={key}
+                      onClick={() => setReady(on ? "all" : key)}
+                      aria-pressed={on}
+                      className="rounded-full border px-2.5 py-1 text-xs font-semibold transition"
+                      style={{
+                        background: on ? color : "transparent",
+                        borderColor: on ? color : "var(--line)",
+                        color: on ? "#fff" : "var(--muted)",
+                      }}
+                    >
+                      {text} <span className="tabular-nums opacity-80">{count}</span>
+                    </button>
+                  );
+                })}
+              {(active.size > 0 || ready !== "all" || favoritesOnly || method) && (
+                <button
+                  type="button"
+                  className="btn btn-ghost ml-auto text-xs"
+                  onClick={() => {
+                    saveGroups([]);
+                    setReady("all");
+                    setOnlyFavorites(false);
+                    setMethod("");
                   }}
                 >
-                  {text} <span className="tabular-nums opacity-80">{count}</span>
+                  {tr("clearFilter")}
                 </button>
-              );
-            })}
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 border-t border-line/70 pt-3">
+              {groups.map((g) => (
+                <GroupChip
+                  key={g.id}
+                  name={g.name}
+                  color={g.color}
+                  count={counts.get(g.id) ?? 0}
+                  on={active.has(g.id)}
+                  onToggle={() => toggleGroup(g.id)}
+                  onRename={() => renameGroup(g)}
+                  onDelete={() => removeGroup(g)}
+                />
+              ))}
+              {(counts.get(UNGROUPED) ?? 0) > 0 && (
+                <GroupChip
+                  name={tr("ungrouped")}
+                  color="#8b7a68"
+                  count={counts.get(UNGROUPED) ?? 0}
+                  on={active.has(UNGROUPED)}
+                  onToggle={() => toggleGroup(UNGROUPED)}
+                />
+              )}
+              <button
+                type="button"
+                className="btn btn-ghost text-xs"
+                onClick={addGroup}
+                disabled={busy}
+              >
+                {tr("newGroup")}
+              </button>
+            </div>
           </div>
         )}
 
@@ -643,12 +700,6 @@ export default function LibraryPage() {
               const rest = restStatus(label);
               const restMeta =
                 rest.status === "unknown" ? null : REST_STATUS_META[rest.status];
-              // The same test the brew guide uses to decide what to list.
-              const hasMethods = label.brews.some(
-                (b) => b.name.trim() || b.steps.some((st) => st.text.trim()),
-              );
-              // Named methods, for the chips under the sticker. An unnamed one
-              // has nothing to put on a chip, so it is reached by the sticker.
               const named = label.brews.filter((b) => b.name.trim());
               const thumbCls = `block w-full bg-card ${
                 restMeta ? "pt-11" : "pt-4"
@@ -660,40 +711,20 @@ export default function LibraryPage() {
                   qrUrl={origin ? `${origin}/b/${label.id}` : undefined}
                 />
               );
+              const cardGroup = groups.find((x) => x.id === label.groupId);
               return (
               <article key={label.id} className="panel relative overflow-hidden">
-                {/* The sticker already carries the name, roaster and dates, so the
-                    card is just the sticker plus an action rail. The badge sits
-                    above the sticker rather than on it — it used to cover the
-                    roaster's name. */}
-                {/* A row, not an overlay: a sparse label made the card shorter
-                    than the rail, and overflow-hidden cut the last icons off. */}
                 <div className="flex items-start">
                 <div className="flex min-w-0 flex-1 flex-col self-stretch">
-                {/* The biggest thing on the card leads to what you open it
-                    for: the recipe, once there is one. Until then there is
-                    nothing to brew, so it still opens the sticker large. */}
-                {hasMethods ? (
-                  <Link
-                    href={`/b/${label.id}`}
-                    prefetch={false}
-                    className={thumbCls}
-                    aria-label={`Brew guide for ${labelTitle(label)}`}
-                  >
-                    {thumb}
-                  </Link>
-                ) : (
-                  <button
-                    type="button"
-                    className={`${thumbCls} cursor-zoom-in`}
-                    onClick={() => setViewing(label)}
-                    aria-label={`View ${labelTitle(label)}`}
-                  >
-                    {thumb}
-                  </button>
-                )}
-                {/* One tap from the library to the recipe you meant, in the
-                    space the taller action rail leaves under the sticker. */}
+                {/* Tapping any card consistently opens that bean's page. */}
+                <Link
+                  href={`/b/${label.id}`}
+                  prefetch={false}
+                  className={thumbCls}
+                  aria-label={`Open ${labelTitle(label)}`}
+                >
+                  {thumb}
+                </Link>
                 {named.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 pb-3 pl-4 pr-2">
                     {named.map((b) => (
@@ -724,8 +755,8 @@ export default function LibraryPage() {
                   </span>
                 )}
 
-                {/* Siblings of the thumbnail button — interactive elements cannot nest. */}
-                <div className="flex shrink-0 flex-col gap-1.5 pr-3 pt-3 pb-3">
+                {/* Calm 2-button rail: Favorite + More menu (Edit, Print, Group, Copy, Delete). */}
+                <div className="flex shrink-0 flex-col items-center gap-1.5 pr-3 pt-3 pb-3">
                   <button
                     type="button"
                     title={label.favorite ? tr("removeFavorite") : tr("addFavorite")}
@@ -743,58 +774,23 @@ export default function LibraryPage() {
                   >
                     <StarIcon filled={label.favorite} />
                   </button>
-                  <Link
-                    href={`/print/${label.id}`}
-                    prefetch={false}
-                    title={tr("printStickers")}
-                    aria-label={`Print ${labelTitle(label)}`}
-                    className={ACTION_CLS}
-                  >
-                    <PrinterIcon />
-                  </Link>
-                  <Link
-                    href={`/editor/${label.id}`}
-                    prefetch={false}
-                    title={tr("edit")}
-                    aria-label={`Edit ${labelTitle(label)}`}
-                    className={ACTION_CLS}
-                  >
-                    <PencilIcon />
-                  </Link>
-                  {(() => {
-                    const g = groups.find((x) => x.id === label.groupId);
-                    return (
-                      <button
-                        title={g ? `${tr("groupColon")} ${g.name}` : tr("moveToGroup")}
-                        aria-label={`Move ${labelTitle(label)} to a group`}
-                        className={ACTION_CLS}
-                        style={g ? { color: g.color, borderColor: g.color } : undefined}
-                        onClick={(e) => {
-                          const r = e.currentTarget.getBoundingClientRect();
-                          setMenu({ label, x: r.right, y: r.bottom + 6 });
-                        }}
-                      >
-                        <TagIcon />
-                      </button>
-                    );
-                  })()}
                   <button
-                    title={tr("duplicate")}
-                    aria-label={`Duplicate ${labelTitle(label)}`}
+                    type="button"
+                    title={tr("moreActions")}
+                    aria-label={`${tr("moreActions")}: ${labelTitle(label)}`}
                     className={ACTION_CLS}
-                    onClick={() => duplicate(label)}
-                    disabled={busy}
+                    style={
+                      cardGroup
+                        ? { borderColor: cardGroup.color, color: cardGroup.color }
+                        : undefined
+                    }
+                    onClick={(e) => {
+                      const r = e.currentTarget.getBoundingClientRect();
+                      const y = Math.min(r.bottom + 6, window.innerHeight - 260);
+                      setMenu({ label, mode: "actions", x: r.right, y: Math.max(12, y) });
+                    }}
                   >
-                    <CopyIcon />
-                  </button>
-                  <button
-                    title={tr("del")}
-                    aria-label={`Delete ${labelTitle(label)}`}
-                    className={`${ACTION_CLS} hover:!border-[var(--danger)] hover:!text-[var(--danger)]`}
-                    onClick={() => remove(label)}
-                    disabled={busy}
-                  >
-                    <TrashIcon />
+                    <MoreIcon />
                   </button>
                 </div>
                 </div>
@@ -808,6 +804,7 @@ export default function LibraryPage() {
         {labels && (
           <footer className="mt-10 border-t border-line pt-4 text-xs text-muted">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <StorageBadge mode={mode} tr={tr} />
               <span className="font-semibold uppercase tracking-[0.1em]">{tr("backup")}</span>
               <button
                 className="underline underline-offset-2 hover:text-brand disabled:opacity-50"
@@ -853,28 +850,108 @@ export default function LibraryPage() {
             className="panel fixed z-50 w-52 overflow-hidden py-1 shadow-lg"
             style={{ left: menu.x, top: menu.y, transform: "translateX(-100%)" }}
           >
-            <p className="truncate px-3 py-1.5 text-xs text-muted">
-              {tr("moveToGroup")}
-            </p>
-            <GroupOption
-              name={tr("noGroup")}
-              color="#8b7a68"
-              on={!menu.label.groupId}
-              onSelect={() => moveToGroup(menu.label, "")}
-            />
-            {groups.map((g) => (
-              <GroupOption
-                key={g.id}
-                name={g.name}
-                color={g.color}
-                on={menu.label.groupId === g.id}
-                onSelect={() => moveToGroup(menu.label, g.id)}
-              />
-            ))}
-            {groups.length === 0 && (
-              <p className="px-3 py-2 text-xs text-muted">
-                No groups yet — create one with <b className="text-ink">+ Group</b>.
-              </p>
+            {menu.mode === "actions" ? (
+              <>
+                <Link
+                  href={`/editor/${menu.label.id}`}
+                  prefetch={false}
+                  role="menuitem"
+                  onClick={() => setMenu(null)}
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-xs font-medium text-ink transition hover:bg-brand-soft"
+                >
+                  <PencilIcon />
+                  <span>{tr("edit")}</span>
+                </Link>
+                <Link
+                  href={`/print/${menu.label.id}`}
+                  prefetch={false}
+                  role="menuitem"
+                  onClick={() => setMenu(null)}
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-xs font-medium text-ink transition hover:bg-brand-soft"
+                >
+                  <PrinterIcon />
+                  <span>{tr("printStickers")}</span>
+                </Link>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    const target = menu.label;
+                    setMenu(null);
+                    setViewing(target);
+                  }}
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-xs font-medium text-ink transition hover:bg-brand-soft"
+                >
+                  <span className="w-[15px] text-center" aria-hidden="true">🔍</span>
+                  <span>{tr("viewSticker")}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => setMenu({ ...menu, mode: "group" })}
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-xs font-medium text-ink transition hover:bg-brand-soft"
+                >
+                  <TagIcon />
+                  <span className="flex-1 truncate">{tr("moveToGroup")}</span>
+                  <span className="text-muted">›</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={busy}
+                  onClick={() => {
+                    const target = menu.label;
+                    setMenu(null);
+                    void duplicate(target);
+                  }}
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-xs font-medium text-ink transition hover:bg-brand-soft disabled:opacity-50"
+                >
+                  <CopyIcon />
+                  <span>{tr("duplicate")}</span>
+                </button>
+                <div className="my-1 border-t border-line" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={busy}
+                  onClick={() => {
+                    const target = menu.label;
+                    setMenu(null);
+                    void remove(target);
+                  }}
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-xs font-medium transition hover:bg-brand-soft disabled:opacity-50"
+                  style={{ color: "var(--danger)" }}
+                >
+                  <TrashIcon />
+                  <span>{tr("del")}</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="truncate px-3 py-1.5 text-xs text-muted">
+                  {tr("moveToGroup")}
+                </p>
+                <GroupOption
+                  name={tr("noGroup")}
+                  color="#8b7a68"
+                  on={!menu.label.groupId}
+                  onSelect={() => moveToGroup(menu.label, "")}
+                />
+                {groups.map((g) => (
+                  <GroupOption
+                    key={g.id}
+                    name={g.name}
+                    color={g.color}
+                    on={menu.label.groupId === g.id}
+                    onSelect={() => moveToGroup(menu.label, g.id)}
+                  />
+                ))}
+                {groups.length === 0 && (
+                  <p className="px-3 py-2 text-xs text-muted">
+                    No groups yet — create one with <b className="text-ink">+ Group</b>.
+                  </p>
+                )}
+              </>
             )}
           </div>
         </>
@@ -1112,6 +1189,16 @@ function TrashIcon() {
       <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
       <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
       <path d="M10 11v6M14 11v6" />
+    </Svg>
+  );
+}
+
+function MoreIcon() {
+  return (
+    <Svg>
+      <circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none" />
     </Svg>
   );
 }

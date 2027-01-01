@@ -491,95 +491,100 @@ export default function LabelEditor({ id }: { id: string }) {
               </div>
             </div>
 
-            <div className="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-2">
-              <div className="field">
-                <span>{tr("fRestWindow")}</span>
-                <label className="flex h-[38px] items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={label.showRest}
-                    onChange={(e) => update({ showRest: e.target.checked })}
-                  />
-                  <span className="font-normal normal-case tracking-normal text-ink">
-                    {tr("showPeakBar")}
-                  </span>
-                </label>
-              </div>
-
-              {label.showRest && (
-                <div className="sm:col-span-2 rounded-lg border border-line bg-paper/60 p-3">
-                  <p className="text-xs text-muted">
-                    <b className="text-ink">{rest.basis}</b> →{" "}
-                    <b className="text-ink">
-                      {tr("dayWord")} {rest.from}–{rest.to}
-                    </b>{" "}
-                    {tr("afterRoasting")}
-                  </p>
-                  <div className="mt-2 grid grid-cols-2 gap-3">
-                    <label className="field">
-                      <span>{tr("fRestFrom")}</span>
-                      <input
-                        type="number"
-                        min={0}
-                        className="input"
-                        placeholder={tr("autoWord")}
-                        value={label.restFrom || ""}
-                        onChange={(e) => update({ restFrom: Number(e.target.value) || 0 })}
-                      />
-                    </label>
-                    <label className="field">
-                      <span>{tr("fRestTo")}</span>
-                      <input
-                        type="number"
-                        min={0}
-                        className="input"
-                        placeholder={tr("autoWord")}
-                        value={label.restTo || ""}
-                        onChange={(e) => update({ restTo: Number(e.target.value) || 0 })}
-                      />
-                    </label>
-                  </div>
-                  <p className="mt-1 text-xs text-muted">
-                    {tr("restHelp")}
-                  </p>
-                </div>
-              )}
-
-              <div className="field sm:col-span-2">
-                <span>{tr("fDoseTracker")}</span>
-                <div className="flex flex-wrap items-center gap-3">
-                  <label className="flex items-center gap-2 text-sm">
+            <details className="mt-4 border-t border-line pt-3">
+              <summary className="cursor-pointer select-none text-xs font-semibold text-muted hover:text-ink">
+                {tr("moreOptions")}
+              </summary>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <div className="field">
+                  <span>{tr("fRestWindow")}</span>
+                  <label className="flex h-[38px] items-center gap-2 text-sm">
                     <input
                       type="checkbox"
-                      checked={label.showDoseBoxes}
-                      onChange={(e) => update({ showDoseBoxes: e.target.checked })}
+                      checked={label.showRest}
+                      onChange={(e) => update({ showRest: e.target.checked })}
                     />
                     <span className="font-normal normal-case tracking-normal text-ink">
-                      {tr("printTickBoxes")}
+                      {tr("showPeakBar")}
                     </span>
                   </label>
-                  {label.showDoseBoxes && (
+                </div>
+
+                {label.showRest && (
+                  <div className="sm:col-span-2 rounded-lg border border-line bg-paper/60 p-3">
+                    <p className="text-xs text-muted">
+                      <b className="text-ink">{rest.basis}</b> →{" "}
+                      <b className="text-ink">
+                        {tr("dayWord")} {rest.from}–{rest.to}
+                      </b>{" "}
+                      {tr("afterRoasting")}
+                    </p>
+                    <div className="mt-2 grid grid-cols-2 gap-3">
+                      <label className="field">
+                        <span>{tr("fRestFrom")}</span>
+                        <input
+                          type="number"
+                          min={0}
+                          className="input"
+                          placeholder={tr("autoWord")}
+                          value={label.restFrom || ""}
+                          onChange={(e) => update({ restFrom: Number(e.target.value) || 0 })}
+                        />
+                      </label>
+                      <label className="field">
+                        <span>{tr("fRestTo")}</span>
+                        <input
+                          type="number"
+                          min={0}
+                          className="input"
+                          placeholder={tr("autoWord")}
+                          value={label.restTo || ""}
+                          onChange={(e) => update({ restTo: Number(e.target.value) || 0 })}
+                        />
+                      </label>
+                    </div>
+                    <p className="mt-1 text-xs text-muted">
+                      {tr("restHelp")}
+                    </p>
+                  </div>
+                )}
+
+                <div className="field sm:col-span-2">
+                  <span>{tr("fDoseTracker")}</span>
+                  <div className="flex flex-wrap items-center gap-3">
                     <label className="flex items-center gap-2 text-sm">
-                      <span className="font-normal normal-case tracking-normal text-muted">
-                        {tr("howMany")}
-                      </span>
                       <input
-                        type="number"
-                        min={1}
-                        max={12}
-                        className="input w-20"
-                        value={label.doseBoxes}
-                        onChange={(e) =>
-                          update({
-                            doseBoxes: Math.min(12, Math.max(1, Number(e.target.value) || 1)),
-                          })
-                        }
+                        type="checkbox"
+                        checked={label.showDoseBoxes}
+                        onChange={(e) => update({ showDoseBoxes: e.target.checked })}
                       />
+                      <span className="font-normal normal-case tracking-normal text-ink">
+                        {tr("printTickBoxes")}
+                      </span>
                     </label>
-                  )}
+                    {label.showDoseBoxes && (
+                      <label className="flex items-center gap-2 text-sm">
+                        <span className="font-normal normal-case tracking-normal text-muted">
+                          {tr("howMany")}
+                        </span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={12}
+                          className="input w-20"
+                          value={label.doseBoxes}
+                          onChange={(e) =>
+                            update({
+                              doseBoxes: Math.min(12, Math.max(1, Number(e.target.value) || 1)),
+                            })
+                          }
+                        />
+                      </label>
+                    )}
+                  </div>
                 </div>
               </div>
-            </div>
+            </details>
           </section>
 
           <section className="panel p-4">
