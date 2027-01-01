@@ -23,12 +23,17 @@ import {
   REST_STATUS_META,
   ROAST_LEVELS,
   ROAST_PALETTES,
+  addDays,
   emptyGroup,
+  flavorColor,
+  formatDate,
+  formatDateRange,
   formatWeight,
   labelSize,
   labelTitle,
   processText,
   restStatus,
+  restWindow,
   uid,
 } from "@/lib/types";
 
@@ -844,19 +849,35 @@ export default function LibraryPage() {
               const cardGroup = groups.find((x) => x.id === label.groupId);
               const roastPalette = ROAST_PALETTES[label.roastLevel] ?? ROAST_PALETTES[3];
               const roastInfo = ROAST_LEVELS[label.roastLevel] ?? ROAST_LEVELS[3];
-              const metaLine = [
-                label.origin.trim(),
+              const factsLine = [
+                label.variety.trim(),
                 processText(label),
+                label.origin.trim(),
+                label.altitude.trim(),
+              ]
+                .filter(Boolean)
+                .join(" · ");
+              const win = restWindow(label);
+              const peakRange =
+                label.roastDate && label.showRest
+                  ? formatDateRange(
+                      addDays(label.roastDate, win.from),
+                      addDays(label.roastDate, win.to),
+                    )
+                  : "";
+              const dateMeta = [
+                roastInfo.name,
+                label.roastDate ? formatDate(label.roastDate) : "",
+                peakRange ? `Peak ${peakRange}` : "",
                 label.netWeight ? formatWeight(label.netWeight) : "",
               ]
                 .filter(Boolean)
                 .join(" · ");
-              const notesLine = label.tastingNotes.slice(0, 3).join(" · ");
 
               return (
                 <article
                   key={label.id}
-                  className="relative flex items-center gap-3.5 overflow-hidden rounded-2xl border border-almond/20 bg-surface/85 p-3 transition hover:border-almond/45"
+                  className="relative flex items-start gap-3.5 overflow-hidden rounded-2xl border border-almond/20 bg-surface/85 p-3.5 transition hover:border-almond/45"
                 >
                   {/* Left: Square coffee photo (or editorial coffee-bag emblem when no photo yet) */}
                   <Link
@@ -906,7 +927,7 @@ export default function LibraryPage() {
                     )}
                   </Link>
 
-                  {/* Right: Coffee details */}
+                  {/* Right: Complete coffee details */}
                   <div className="min-w-0 flex-1 pr-7">
                     <Link
                       href={`/b/${label.id}`}
@@ -915,8 +936,17 @@ export default function LibraryPage() {
                     >
                       <div className="flex flex-wrap items-center gap-1.5">
                         {label.roaster.trim() && (
-                          <span className="truncate text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-muted">
+                          <span className="text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-muted">
                             {label.roaster.trim()}
+                          </span>
+                        )}
+                        {cardGroup && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-paper px-2 py-0.5 text-[0.58rem] font-semibold text-muted">
+                            <span
+                              className="h-1.5 w-1.5 rounded-full"
+                              style={{ background: cardGroup.color }}
+                            />
+                            {cardGroup.name}
                           </span>
                         )}
                         {restMeta && (
@@ -934,16 +964,37 @@ export default function LibraryPage() {
                         )}
                       </div>
 
-                      <h3 className="mt-0.5 truncate font-serif text-lg leading-snug font-semibold text-ink sm:text-[1.25rem]">
+                      <h3 className="mt-0.5 font-serif text-lg leading-snug font-semibold text-ink sm:text-[1.25rem]">
                         {labelTitle(label)}
                       </h3>
 
-                      {metaLine && (
-                        <p className="mt-0.5 truncate text-xs text-muted">{metaLine}</p>
+                      {factsLine && (
+                        <p className="mt-1 text-xs leading-relaxed text-ink/80">
+                          {factsLine}
+                        </p>
                       )}
 
-                      {notesLine && (
-                        <p className="mt-1 truncate text-[0.72rem] text-almond">{notesLine}</p>
+                      {dateMeta && (
+                        <p className="mt-0.5 text-[0.72rem] leading-relaxed text-muted">
+                          {dateMeta}
+                        </p>
+                      )}
+
+                      {label.tastingNotes.length > 0 && (
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          {label.tastingNotes.map((note, idx) => (
+                            <span
+                              key={`${note}-${idx}`}
+                              className="inline-flex items-center gap-1 rounded-full bg-paper/90 px-2 py-0.5 text-[0.68rem] text-ink/85"
+                            >
+                              <span
+                                className="h-1.5 w-1.5 shrink-0 rounded-full"
+                                style={{ background: flavorColor(note) }}
+                              />
+                              {note}
+                            </span>
+                          ))}
+                        </div>
                       )}
                     </Link>
 
@@ -954,7 +1005,7 @@ export default function LibraryPage() {
                             key={b.id}
                             href={`/b/${label.id}?brew=${b.id}`}
                             prefetch={false}
-                            className="max-w-full truncate rounded-full border border-almond/35 bg-paper px-2.5 py-0.5 text-[0.68rem] font-semibold text-muted transition hover:border-ink hover:text-ink"
+                            className="max-w-full truncate rounded-full border border-almond/40 bg-paper px-2.5 py-0.5 text-[0.68rem] font-semibold text-muted transition hover:border-ink hover:text-ink"
                           >
                             {b.name.trim()}
                           </Link>
