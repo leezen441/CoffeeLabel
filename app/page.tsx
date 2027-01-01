@@ -469,112 +469,239 @@ export default function LibraryPage() {
 
   const extraFilterCount =
     active.size +
-    (favoritesOnly ? 1 : 0) +
     (method ? 1 : 0) +
-    (ready !== "all" && ready !== "peak" ? 1 : 0);
+    (ready === "resting" || ready === "past" ? 1 : 0);
+
+  /** Featured bean for the MOYA-style hero card: top Ready bean, else latest. */
+  const featured = useMemo(() => {
+    if (!labels || labels.length === 0) return null;
+    const readyFav = labels.find((l) => l.favorite && restStatus(l).status === "peak");
+    if (readyFav) return readyFav;
+    const readyAny = labels.find((l) => restStatus(l).status === "peak");
+    if (readyAny) return readyAny;
+    return labels[0];
+  }, [labels]);
+
+  const featuredReady = featured ? restStatus(featured).status === "peak" : false;
+
+  const greetingKey: MsgKey = useMemo(() => {
+    const h = new Date().getHours();
+    if (h < 12) return "greetMorning";
+    if (h < 18) return "greetAfternoon";
+    return "greetEvening";
+  }, []);
+
+  const isAllActive = ready === "all" && !favoritesOnly && active.size === 0 && !method;
 
   return (
-    <div className="flex-1">
-      <header className="border-b border-line bg-card">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2.5 px-5 py-3.5">
-          <div className="mr-auto flex items-center gap-3">
-            <Logo />
-            <div>
-              <h1 className="font-serif text-xl leading-tight font-semibold">Bean Label</h1>
-              <p className="text-xs text-muted">{tr("appTagline")}</p>
-            </div>
+    <div className="flex-1 bg-paper pb-24">
+      {/* MOYA-style centered editorial header */}
+      <header className="sticky top-0 z-20 border-b border-line/70 bg-paper/95 backdrop-blur-sm">
+        <div className="mx-auto grid max-w-5xl grid-cols-[1fr_auto_1fr] items-center px-5 py-3.5">
+          <div className="flex items-center">
+            <button
+              type="button"
+              onClick={() => setShowFilters((v) => !v)}
+              aria-expanded={showFilters}
+              aria-label={tr("filters")}
+              title={tr("filters")}
+              className="relative flex h-9 w-9 items-center justify-center rounded-full text-ink transition hover:bg-surface"
+            >
+              <MenuLinesIcon />
+              {extraFilterCount > 0 && (
+                <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-cocoa" />
+              )}
+            </button>
           </div>
-          <LangToggle />
-          <ScanLabel onUse={createFromScan} busy={busy} />
-          <button className="btn btn-primary" onClick={createNew} disabled={busy}>
-            {tr("newLabel")}
+
+          <button
+            type="button"
+            onClick={() => {
+              setReady("all");
+              setOnlyFavorites(false);
+              saveGroups([]);
+              setMethod("");
+              setQuery("");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            className="flex flex-col items-center text-center"
+          >
+            <span className="font-serif text-[1.45rem] leading-none font-medium tracking-[0.22em] text-ink">
+              BEAN LABEL
+            </span>
+            <span className="mt-1 text-[0.55rem] font-medium uppercase tracking-[0.28em] text-muted">
+              COFFEE STUDIO
+            </span>
           </button>
+
+          <div className="flex items-center justify-end gap-1.5">
+            <LangToggle />
+          </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-5 py-5">
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <input
-            className="input w-full sm:w-auto sm:max-w-sm sm:flex-1"
-            placeholder={tr("searchPlaceholder")}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          {labels && labels.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setReady(ready === "peak" ? "all" : "peak")}
-              aria-pressed={ready === "peak"}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition"
-              style={
-                ready === "peak"
-                  ? {
-                      background: REST_STATUS_META.peak.color,
-                      borderColor: REST_STATUS_META.peak.color,
-                      color: "#fff",
-                    }
-                  : { borderColor: "var(--line)", color: "var(--muted)" }
-              }
-            >
-              {tr("drinkingNow")}
-              <span className="tabular-nums opacity-80">{readyCounts.peak}</span>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setShowFilters((v) => !v)}
-            aria-expanded={showFilters}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition"
-            style={
-              showFilters || extraFilterCount > 0
-                ? { borderColor: "var(--brand)", color: "var(--brand)", background: "var(--brand-soft)" }
-                : { borderColor: "var(--line)", color: "var(--muted)" }
-            }
-          >
-            {tr("filters")}
-            {extraFilterCount > 0 && (
-              <span className="rounded-full bg-brand px-1.5 py-0.2 text-[0.65rem] text-white tabular-nums">
-                {extraFilterCount}
-              </span>
-            )}
-            <span aria-hidden="true" className="text-[0.65rem]">
-              {showFilters ? "▴" : "▾"}
-            </span>
-          </button>
+      <main className="mx-auto max-w-5xl px-5 pt-5 pb-6">
+        {/* Greeting + Featured Hero Card (hidden while searching so results stay front-and-center) */}
+        {!query.trim() && isAllActive && featured && (
+          <section className="mb-7">
+            <div className="mb-3.5">
+              <h1 className="font-serif text-[1.65rem] leading-tight font-medium text-ink">
+                {tr(greetingKey)}
+              </h1>
+              <p className="mt-0.5 text-xs text-muted">{tr("greetSub")}</p>
+            </div>
+
+            <div className="relative overflow-hidden rounded-2xl bg-surface p-5 sm:p-6">
+              <div className="grid items-center gap-5 sm:grid-cols-[1.15fr_1fr]">
+                <div className="flex flex-col items-start">
+                  <span className="text-[0.62rem] font-semibold uppercase tracking-[0.18em] text-muted">
+                    {featuredReady ? tr("featuredReady") : tr("featuredLatest")}
+                  </span>
+                  <h2 className="mt-1.5 font-serif text-2xl leading-tight font-semibold text-ink sm:text-3xl">
+                    {labelTitle(featured)}
+                  </h2>
+                  {(featured.roaster || featured.tastingNotes.length > 0) && (
+                    <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted">
+                      {[featured.roaster, featured.tastingNotes.slice(0, 3).join(" · ")]
+                        .filter(Boolean)
+                        .join(" — ")}
+                    </p>
+                  )}
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                    <Link
+                      href={`/b/${featured.id}`}
+                      prefetch={false}
+                      className="inline-flex items-center rounded-full bg-ink px-5 py-2 text-[0.7rem] font-semibold uppercase tracking-[0.14em] text-paper transition hover:bg-cocoa"
+                    >
+                      {tr("brewNow")}
+                    </Link>
+                    <Link
+                      href={`/print/${featured.id}`}
+                      prefetch={false}
+                      className="inline-flex items-center rounded-full border border-almond/50 px-4 py-2 text-[0.7rem] font-semibold uppercase tracking-[0.12em] text-ink transition hover:border-ink"
+                    >
+                      {tr("printStickers")}
+                    </Link>
+                  </div>
+                </div>
+
+                <Link
+                  href={`/b/${featured.id}`}
+                  prefetch={false}
+                  aria-label={`Open ${labelTitle(featured)}`}
+                  className="mx-auto block w-full max-w-[270px] rounded-xl bg-card p-2.5 shadow-sm transition hover:scale-[1.01]"
+                >
+                  <LazySticker
+                    label={featured}
+                    eager
+                    qrUrl={origin ? `${origin}/b/${featured.id}` : undefined}
+                  />
+                </Link>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* Section header + search + MOYA-style pill filter bar */}
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-muted">
+            {tr("yourCollection")}
+          </h2>
           {labels && (
-            <span className="ml-auto text-xs text-muted tabular-nums">
+            <span className="text-xs text-almond tabular-nums">
               {filtered.length} / {labels.length}
             </span>
           )}
         </div>
 
-        {showFilters && (
-          <div className="panel mb-4 flex flex-col gap-3 p-3.5">
-            <div className="flex flex-wrap items-center gap-2">
-              {favoriteCount > 0 && (
-                <button
-                  onClick={() => setOnlyFavorites((on) => !on)}
-                  aria-pressed={favoritesOnly}
-                  className="inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-xs font-semibold transition"
-                  style={
-                    favoritesOnly
-                      ? { background: STAR_ON, borderColor: STAR_ON, color: "#fff" }
-                      : { borderColor: "var(--line)", color: "var(--muted)" }
-                  }
-                >
-                  <StarIcon filled />
-                  {tr("favorites")}
-                  <span className="tabular-nums opacity-80">{favoriteCount}</span>
-                </button>
+        <div className="mb-3">
+          <input
+            className="w-full rounded-xl border border-transparent bg-surface px-4 py-2.5 text-sm text-ink placeholder:text-almond transition focus:border-almond/60 focus:bg-card focus:outline-none"
+            placeholder={tr("searchPlaceholder")}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
+
+        {labels && labels.length > 0 && (
+          <div className="mb-4 flex items-center gap-2 overflow-x-auto pb-1">
+            <button
+              type="button"
+              onClick={() => {
+                setReady("all");
+                setOnlyFavorites(false);
+                saveGroups([]);
+                setMethod("");
+              }}
+              className={`shrink-0 rounded-full px-4 py-1.5 text-[0.7rem] font-semibold uppercase tracking-[0.12em] transition ${
+                isAllActive
+                  ? "bg-ink text-paper"
+                  : "bg-surface text-muted hover:text-ink"
+              }`}
+            >
+              {tr("allBeans")}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setReady(ready === "peak" ? "all" : "peak")}
+              aria-pressed={ready === "peak"}
+              className={`shrink-0 rounded-full px-3.5 py-1.5 text-[0.7rem] font-semibold uppercase tracking-[0.1em] transition ${
+                ready === "peak"
+                  ? "bg-ink text-paper"
+                  : "bg-surface text-muted hover:text-ink"
+              }`}
+            >
+              {tr("drinkingNow")}{" "}
+              <span className="tabular-nums opacity-75">{readyCounts.peak}</span>
+            </button>
+
+            {favoriteCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setOnlyFavorites((on) => !on)}
+                aria-pressed={favoritesOnly}
+                className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3.5 py-1.5 text-[0.7rem] font-semibold uppercase tracking-[0.1em] transition ${
+                  favoritesOnly
+                    ? "bg-cocoa text-paper"
+                    : "bg-surface text-muted hover:text-ink"
+                }`}
+              >
+                <StarIcon filled />
+                {tr("favorites")}{" "}
+                <span className="tabular-nums opacity-75">{favoriteCount}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setShowFilters((v) => !v)}
+              aria-expanded={showFilters}
+              className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3.5 py-1.5 text-[0.7rem] font-semibold uppercase tracking-[0.1em] transition ${
+                showFilters || extraFilterCount > 0
+                  ? "bg-cocoa text-paper"
+                  : "bg-surface text-muted hover:text-ink"
+              }`}
+            >
+              {tr("filters")}
+              {extraFilterCount > 0 && (
+                <span className="tabular-nums">({extraFilterCount})</span>
               )}
+              <span aria-hidden="true">{showFilters ? "▴" : "▾"}</span>
+            </button>
+          </div>
+        )}
+
+        {showFilters && (
+          <div className="mb-5 flex flex-col gap-3 rounded-2xl bg-surface p-4">
+            <div className="flex flex-wrap items-center gap-2">
               {methods.length > 0 && (
                 <span
-                  className="relative inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-xs font-semibold transition"
-                  style={
+                  className={`relative inline-flex h-7 items-center gap-1 rounded-full px-3 text-xs font-semibold transition ${
                     method
-                      ? { background: "#2E6B4B", borderColor: "#2E6B4B", color: "#fff" }
-                      : { borderColor: "var(--line)", color: "var(--muted)" }
-                  }
+                      ? "bg-ink text-paper"
+                      : "bg-card text-muted"
+                  }`}
                   title={tr("filterByMethod")}
                 >
                   {method
@@ -599,30 +726,27 @@ export default function LibraryPage() {
               {labels && labels.length > 0 &&
                 (
                   [
-                    ["peak", tr("drinkingNow"), readyCounts.peak],
                     ["resting", tr("resting"), readyCounts.resting],
                     ["past", tr("pastPeak"), readyCounts.past],
                   ] as const
                 ).map(([key, text, count]) => {
                   const on = ready === key;
-                  const color = REST_STATUS_META[key].color;
                   return (
                     <button
                       key={key}
                       onClick={() => setReady(on ? "all" : key)}
                       aria-pressed={on}
-                      className="rounded-full border px-2.5 py-1 text-xs font-semibold transition"
-                      style={{
-                        background: on ? color : "transparent",
-                        borderColor: on ? color : "var(--line)",
-                        color: on ? "#fff" : "var(--muted)",
-                      }}
+                      className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                        on
+                          ? "bg-ink text-paper"
+                          : "bg-card text-muted hover:text-ink"
+                      }`}
                     >
-                      {text} <span className="tabular-nums opacity-80">{count}</span>
+                      {text} <span className="tabular-nums opacity-75">{count}</span>
                     </button>
                   );
                 })}
-              {(active.size > 0 || ready !== "all" || favoritesOnly || method) && (
+              {!isAllActive && (
                 <button
                   type="button"
                   className="btn btn-ghost ml-auto text-xs"
@@ -638,7 +762,7 @@ export default function LibraryPage() {
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 border-t border-line/70 pt-3">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 border-t border-almond/25 pt-3">
               {groups.map((g) => (
                 <GroupChip
                   key={g.id}
@@ -654,7 +778,7 @@ export default function LibraryPage() {
               {(counts.get(UNGROUPED) ?? 0) > 0 && (
                 <GroupChip
                   name={tr("ungrouped")}
-                  color="#8b7a68"
+                  color="#9E8975"
                   count={counts.get(UNGROUPED) ?? 0}
                   on={active.has(UNGROUPED)}
                   onToggle={() => toggleGroup(UNGROUPED)}
@@ -701,7 +825,7 @@ export default function LibraryPage() {
               const restMeta =
                 rest.status === "unknown" ? null : REST_STATUS_META[rest.status];
               const named = label.brews.filter((b) => b.name.trim());
-              const thumbCls = `block w-full bg-card pt-10 ${
+              const thumbCls = `block w-full pt-10 ${
                 named.length > 0 ? "pb-3" : "pb-9"
               } px-3.5 text-left`;
               const thumb = (
@@ -713,7 +837,10 @@ export default function LibraryPage() {
               );
               const cardGroup = groups.find((x) => x.id === label.groupId);
               return (
-              <article key={label.id} className="panel relative flex flex-col overflow-hidden">
+              <article
+                key={label.id}
+                className="relative flex flex-col overflow-hidden rounded-2xl border border-almond/20 bg-surface/75 transition hover:border-almond/45"
+              >
                 {/* Tapping any card consistently opens that bean's page. */}
                 <Link
                   href={`/b/${label.id}`}
@@ -952,6 +1079,81 @@ export default function LibraryPage() {
           onClose={() => setViewing(null)}
         />
       )}
+
+      {/* Signature MOYA-style Espresso bottom navigation bar */}
+      <nav
+        aria-label="Primary"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-cocoa/60 bg-ink text-paper shadow-[0_-6px_24px_rgb(44_27_14/0.18)]"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+      >
+        <div className="mx-auto grid max-w-lg grid-cols-4 items-center px-2 py-2">
+          <button
+            type="button"
+            onClick={() => {
+              setReady("all");
+              setOnlyFavorites(false);
+              saveGroups([]);
+              setMethod("");
+              setQuery("");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            className={`flex flex-col items-center gap-1 py-1 transition ${
+              isAllActive ? "text-paper" : "text-almond hover:text-paper"
+            }`}
+          >
+            <HomeNavIcon />
+            <span className="text-[0.58rem] font-semibold uppercase tracking-[0.14em]">
+              {tr("navHome")}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setReady(ready === "peak" ? "all" : "peak");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            className={`flex flex-col items-center gap-1 py-1 transition ${
+              ready === "peak" ? "text-paper" : "text-almond hover:text-paper"
+            }`}
+          >
+            <CupNavIcon />
+            <span className="text-[0.58rem] font-semibold uppercase tracking-[0.14em]">
+              {tr("navReady")}
+            </span>
+          </button>
+
+          <ScanLabel
+            onUse={createFromScan}
+            busy={busy}
+            renderTrigger={(open, working) => (
+              <button
+                type="button"
+                disabled={busy || working}
+                onClick={open}
+                className="flex flex-col items-center gap-1 py-1 text-almond transition hover:text-paper disabled:opacity-50"
+              >
+                <ScanNavIcon />
+                <span className="text-[0.58rem] font-semibold uppercase tracking-[0.14em]">
+                  {tr("navScan")}
+                </span>
+              </button>
+            )}
+          />
+
+          <button
+            type="button"
+            disabled={busy}
+            onClick={createNew}
+            className="flex flex-col items-center gap-1 py-1 text-almond transition hover:text-paper disabled:opacity-50"
+          >
+            <PlusNavIcon />
+            <span className="text-[0.58rem] font-semibold uppercase tracking-[0.14em]">
+              {tr("navNew")}
+            </span>
+          </button>
+        </div>
+      </nav>
     </div>
   );
 }
@@ -1177,6 +1379,51 @@ function TrashIcon() {
       <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
       <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
       <path d="M10 11v6M14 11v6" />
+    </Svg>
+  );
+}
+
+function MenuLinesIcon() {
+  return (
+    <Svg>
+      <path d="M4 7h16M4 12h12M4 17h16" />
+    </Svg>
+  );
+}
+
+function HomeNavIcon() {
+  return (
+    <Svg>
+      <path d="M3 10.5 12 3l9 7.5" />
+      <path d="M5.5 9.5V20h13V9.5" />
+    </Svg>
+  );
+}
+
+function CupNavIcon() {
+  return (
+    <Svg>
+      <path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9Z" />
+      <path d="M16 10h2a2.5 2.5 0 0 1 0 5h-2" />
+      <path d="M7.5 4.5c0 1.2 1 1.5 1 2.5M11.5 4.5c0 1.2 1 1.5 1 2.5" />
+    </Svg>
+  );
+}
+
+function ScanNavIcon() {
+  return (
+    <Svg>
+      <path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3" />
+      <path d="M7 12h10" />
+    </Svg>
+  );
+}
+
+function PlusNavIcon() {
+  return (
+    <Svg>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 8.5v7M8.5 12h7" />
     </Svg>
   );
 }

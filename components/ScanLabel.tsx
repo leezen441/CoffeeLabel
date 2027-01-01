@@ -56,10 +56,13 @@ const MAX_PHOTOS = 4;
 export default function ScanLabel({
   onUse,
   busy,
+  renderTrigger,
 }: {
   /** The label to save, and the raw reading, for the corrections log. */
   onUse: (label: CoffeeLabel, scan: ScanResult) => void;
   busy?: boolean;
+  /** Optional custom trigger button (e.g. a bottom navigation item). */
+  renderTrigger?: (open: () => void, working: boolean) => React.ReactNode;
 }) {
   const tr = makeT(useLang());
   const [stage, setStage] = useState<Stage>({ at: "idle" });
@@ -208,13 +211,17 @@ export default function ScanLabel({
           e.target.value = "";
         }}
       />
-      <button
-        className="btn"
-        disabled={busy || stage.at === "working"}
-        onClick={() => openPicker("photos")}
-      >
-        {stage.at === "working" ? tr("scanWorking") : tr("scanLabel")}
-      </button>
+      {renderTrigger ? (
+        renderTrigger(() => openPicker("photos"), stage.at === "working")
+      ) : (
+        <button
+          className="btn"
+          disabled={busy || stage.at === "working"}
+          onClick={() => openPicker("photos")}
+        >
+          {stage.at === "working" ? tr("scanWorking") : tr("scanLabel")}
+        </button>
+      )}
 
       {stage.at !== "idle" && (
         <>

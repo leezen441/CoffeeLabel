@@ -1,27 +1,34 @@
 @import "tailwindcss";
 
 :root {
-  --paper: #f6f2ec;
+  /* Espresso · Cocoa · Stone · Almond · Ivory palette */
+  --paper: #f8f4ee;
+  --surface: #efe9e0;
   --card: #ffffff;
-  --ink: #241a12;
-  --muted: #7c6a5b;
-  --line: #e3d9cd;
-  --brand: #6f4423;
-  --brand-soft: #f0e6da;
-  --danger: #a4302a;
+  --ink: #2c1b0e;
+  --cocoa: #4d3221;
+  --muted: #685543;
+  --almond: #9e8975;
+  --line: #e4dbd0;
+  --brand: #2c1b0e;
+  --brand-soft: #efe9e0;
+  --danger: #9e3228;
 
-  --font-ui: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
-  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia,
-    "Times New Roman", serif;
+  --font-ui: var(--font-dm-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: var(--font-cormorant), "Iowan Old Style", "Palatino Linotype",
+    Palatino, Georgia, "Times New Roman", serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
 }
 
 @theme inline {
   --color-paper: var(--paper);
+  --color-surface: var(--surface);
   --color-card: var(--card);
   --color-ink: var(--ink);
+  --color-cocoa: var(--cocoa);
   --color-muted: var(--muted);
+  --color-almond: var(--almond);
   --color-line: var(--line);
   --color-brand: var(--brand);
   --color-brand-soft: var(--brand-soft);
@@ -75,20 +82,20 @@ body {
 
 .input::placeholder,
 .textarea::placeholder {
-  color: #b9a894;
+  color: var(--almond);
 }
 
 .input:focus,
 .select:focus,
 .textarea:focus {
   outline: none;
-  border-color: var(--brand);
-  box-shadow: 0 0 0 3px rgb(111 68 35 / 0.12);
+  border-color: var(--cocoa);
+  box-shadow: 0 0 0 3px rgb(77 50 33 / 0.12);
 }
 
 .select {
   appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5L6 8l3.5-3.5' fill='none' stroke='%237c6a5b' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5L6 8l3.5-3.5' fill='none' stroke='%23685543' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.55rem center;
   background-size: 0.75rem;
@@ -100,21 +107,23 @@ body {
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  border-radius: 0.5rem;
+  border-radius: 0.75rem;
   border: 1px solid var(--line);
   background: var(--card);
   color: var(--ink);
-  padding: 0.5rem 0.85rem;
+  padding: 0.5rem 0.9rem;
   font-size: 0.8125rem;
-  font-weight: 600;
+  font-weight: 500;
+  letter-spacing: 0.01em;
   cursor: pointer;
   white-space: nowrap;
   transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
 
 .btn:hover:not(:disabled) {
-  border-color: var(--brand);
-  color: var(--brand);
+  border-color: var(--almond);
+  color: var(--ink);
+  background: var(--surface);
 }
 
 .btn:disabled {
@@ -125,13 +134,13 @@ body {
 .btn-primary {
   background: var(--brand);
   border-color: var(--brand);
-  color: #fff;
+  color: var(--paper);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: #83512b;
-  border-color: #83512b;
-  color: #fff;
+  background: var(--cocoa);
+  border-color: var(--cocoa);
+  color: var(--paper);
 }
 
 .btn-ghost {
@@ -141,8 +150,8 @@ body {
 }
 
 .btn-ghost:hover:not(:disabled) {
-  background: var(--brand-soft);
-  color: var(--brand);
+  background: var(--surface);
+  color: var(--ink);
 }
 
 .btn-danger:hover:not(:disabled) {
@@ -153,13 +162,13 @@ body {
 .panel {
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 0.9rem;
+  border-radius: 1.125rem;
 }
 
 .section-title {
   font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
+  font-weight: 600;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted);
 }

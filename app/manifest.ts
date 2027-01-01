@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Design, store and print brew-guide stickers for your coffee beans.",
     start_url: "/",
     display: "standalone",
-    background_color: "#f6f2ec",
-    theme_color: "#6f4423",
+    background_color: "#F8F4EE",
+    theme_color: "#2C1B0E",
     icons: [
       {
         src: "/icon.svg",
