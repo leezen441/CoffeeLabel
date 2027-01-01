@@ -1,22 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import { Cormorant_Garamond, DM_Sans } from "next/font/google";
 import BackToHome from "@/components/BackToHome";
 import { isDbConfigured } from "@/lib/db";
 import "./globals.css";
-
-const cormorant = Cormorant_Garamond({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-cormorant",
-  display: "swap",
-});
-
-const dmSans = DM_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-dm-sans",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "Bean Label — Coffee Sticker Studio",
@@ -38,9 +23,18 @@ export default function RootLayout({
     // Read by lib/store, so the browser knows where labels live without asking.
     <html
       lang="en"
-      className={`h-full antialiased ${cormorant.variable} ${dmSans.variable}`}
+      className="h-full antialiased"
       data-storage={isDbConfigured() ? "cloud" : "local"}
     >
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap"
+        />
+      </head>
       <body className="min-h-full flex flex-col">
         <BackToHome />
         {children}
