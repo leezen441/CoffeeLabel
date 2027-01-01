@@ -701,9 +701,9 @@ export default function LibraryPage() {
               const restMeta =
                 rest.status === "unknown" ? null : REST_STATUS_META[rest.status];
               const named = label.brews.filter((b) => b.name.trim());
-              const thumbCls = `block w-full bg-card ${
-                restMeta ? "pt-11" : "pt-4"
-              } pb-4 pl-4 pr-2 text-left`;
+              const thumbCls = `block w-full bg-card pt-10 ${
+                named.length > 0 ? "pb-3" : "pb-9"
+              } px-3.5 text-left`;
               const thumb = (
                 <LazySticker
                   label={label}
@@ -713,9 +713,7 @@ export default function LibraryPage() {
               );
               const cardGroup = groups.find((x) => x.id === label.groupId);
               return (
-              <article key={label.id} className="panel relative overflow-hidden">
-                <div className="flex items-start">
-                <div className="flex min-w-0 flex-1 flex-col self-stretch">
+              <article key={label.id} className="panel relative flex flex-col overflow-hidden">
                 {/* Tapping any card consistently opens that bean's page. */}
                 <Link
                   href={`/b/${label.id}`}
@@ -726,7 +724,7 @@ export default function LibraryPage() {
                   {thumb}
                 </Link>
                 {named.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 pb-3 pl-4 pr-2">
+                  <div className="flex flex-wrap gap-1.5 pb-3 pl-3.5 pr-10">
                     {named.map((b) => (
                       <Link
                         key={b.id}
@@ -739,11 +737,10 @@ export default function LibraryPage() {
                     ))}
                   </div>
                 )}
-                </div>
 
                 {restMeta && (
                   <span
-                    className="absolute left-3 top-3 z-10 rounded-full px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-[0.06em] text-white shadow-sm"
+                    className="absolute left-3 top-2.5 z-10 rounded-full px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-[0.06em] text-white shadow-sm"
                     style={{ background: restMeta.color }}
                     title={`${restMeta.label} · day ${rest.age} of ${rest.from}–${rest.to}`}
                   >
@@ -755,45 +752,36 @@ export default function LibraryPage() {
                   </span>
                 )}
 
-                {/* Calm 2-button rail: Favorite + More menu (Edit, Print, Group, Copy, Delete). */}
-                <div className="flex shrink-0 flex-col items-center gap-1.5 pr-3 pt-3 pb-3">
-                  <button
-                    type="button"
-                    title={label.favorite ? tr("removeFavorite") : tr("addFavorite")}
-                    aria-label={`${
-                      label.favorite ? tr("removeFavorite") : tr("addFavorite")
-                    }: ${labelTitle(label)}`}
-                    aria-pressed={label.favorite}
-                    className={ACTION_CLS}
-                    style={
-                      label.favorite
-                        ? { color: STAR_ON, borderColor: STAR_ON }
-                        : undefined
-                    }
-                    onClick={() => toggleFavorite(label)}
-                  >
-                    <StarIcon filled={label.favorite} />
-                  </button>
-                  <button
-                    type="button"
-                    title={tr("moreActions")}
-                    aria-label={`${tr("moreActions")}: ${labelTitle(label)}`}
-                    className={ACTION_CLS}
-                    style={
-                      cardGroup
-                        ? { borderColor: cardGroup.color, color: cardGroup.color }
-                        : undefined
-                    }
-                    onClick={(e) => {
-                      const r = e.currentTarget.getBoundingClientRect();
-                      const y = Math.min(r.bottom + 6, window.innerHeight - 260);
-                      setMenu({ label, mode: "actions", x: r.right, y: Math.max(12, y) });
-                    }}
-                  >
-                    <MoreIcon />
-                  </button>
-                </div>
-                </div>
+                {/* Star at top-right corner, borderless so the sticker uses full width. */}
+                <button
+                  type="button"
+                  title={label.favorite ? tr("removeFavorite") : tr("addFavorite")}
+                  aria-label={`${
+                    label.favorite ? tr("removeFavorite") : tr("addFavorite")
+                  }: ${labelTitle(label)}`}
+                  aria-pressed={label.favorite}
+                  className={`absolute right-2 top-2 z-10 ${CORNER_BTN_CLS}`}
+                  style={label.favorite ? { color: STAR_ON } : undefined}
+                  onClick={() => toggleFavorite(label)}
+                >
+                  <StarIcon filled={label.favorite} />
+                </button>
+
+                {/* Three dots at bottom-right corner, borderless. */}
+                <button
+                  type="button"
+                  title={tr("moreActions")}
+                  aria-label={`${tr("moreActions")}: ${labelTitle(label)}`}
+                  className={`absolute right-1.5 bottom-1.5 z-10 ${CORNER_BTN_CLS}`}
+                  style={cardGroup ? { color: cardGroup.color } : undefined}
+                  onClick={(e) => {
+                    const r = e.currentTarget.getBoundingClientRect();
+                    const y = Math.min(r.bottom + 6, window.innerHeight - 260);
+                    setMenu({ label, mode: "actions", x: r.right, y: Math.max(12, y) });
+                  }}
+                >
+                  <MoreIcon />
+                </button>
               </article>
               );
             })}
@@ -1074,8 +1062,8 @@ function GroupChip({
   );
 }
 
-const ACTION_CLS =
-  "flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-card text-muted shadow-sm transition hover:border-brand hover:text-brand disabled:opacity-40";
+const CORNER_BTN_CLS =
+  "flex h-8 w-8 items-center justify-center rounded-full text-muted transition hover:bg-brand-soft/60 hover:text-ink disabled:opacity-40";
 
 function Svg({ children }: { children: React.ReactNode }) {
   return (
