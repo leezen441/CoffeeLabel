@@ -877,14 +877,14 @@ export default function LibraryPage() {
               return (
                 <article
                   key={label.id}
-                  className="relative flex items-start gap-3.5 overflow-hidden rounded-2xl border border-almond/20 bg-surface/85 p-3.5 transition hover:border-almond/45"
+                  className="relative flex h-[176px] sm:h-[184px] items-stretch gap-3.5 overflow-hidden rounded-2xl border border-almond/20 bg-surface/85 p-3 transition hover:border-almond/45"
                 >
-                  {/* Left: Square coffee photo (or editorial coffee-bag emblem when no photo yet) */}
+                  {/* Left: Fixed-proportion photo frame matching card height */}
                   <Link
                     href={`/b/${label.id}`}
                     prefetch={false}
                     aria-label={`Open ${labelTitle(label)}`}
-                    className="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-paper sm:h-28 sm:w-28"
+                    className="relative flex w-[112px] sm:w-[132px] shrink-0 self-stretch items-center justify-center overflow-hidden rounded-xl bg-paper"
                   >
                     {label.photo ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -927,21 +927,22 @@ export default function LibraryPage() {
                     )}
                   </Link>
 
-                  {/* Right: Complete coffee details */}
-                  <div className="min-w-0 flex-1 pr-7">
+                  {/* Right: Uniform fixed-height detail stack */}
+                  <div className="flex min-w-0 flex-1 flex-col justify-between py-0.5 pr-7">
                     <Link
                       href={`/b/${label.id}`}
                       prefetch={false}
-                      className="block text-left"
+                      className="flex min-h-0 flex-1 flex-col text-left"
                     >
-                      <div className="flex flex-wrap items-center gap-1.5">
+                      {/* Row 1: Roaster + Group + Readiness */}
+                      <div className="flex items-center gap-1.5 overflow-hidden">
                         {label.roaster.trim() && (
-                          <span className="text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-muted">
+                          <span className="truncate text-[0.64rem] font-semibold uppercase tracking-[0.12em] text-muted">
                             {label.roaster.trim()}
                           </span>
                         )}
                         {cardGroup && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-paper px-2 py-0.5 text-[0.58rem] font-semibold text-muted">
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-paper px-1.5 py-0.5 text-[0.56rem] font-semibold text-muted">
                             <span
                               className="h-1.5 w-1.5 rounded-full"
                               style={{ background: cardGroup.color }}
@@ -951,7 +952,7 @@ export default function LibraryPage() {
                         )}
                         {restMeta && (
                           <span
-                            className="inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[0.58rem] font-semibold uppercase tracking-[0.06em] text-paper"
+                            className="inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[0.56rem] font-semibold uppercase tracking-[0.06em] text-paper"
                             style={{ background: restMeta.color }}
                             title={`${restMeta.label} · day ${rest.age} of ${rest.from}–${rest.to}`}
                           >
@@ -964,28 +965,28 @@ export default function LibraryPage() {
                         )}
                       </div>
 
-                      <h3 className="mt-0.5 font-serif text-lg leading-snug font-semibold text-ink sm:text-[1.25rem]">
+                      {/* Row 2: Coffee Name */}
+                      <h3 className="mt-0.5 truncate font-serif text-[1.15rem] leading-tight font-semibold text-ink sm:text-[1.25rem]">
                         {labelTitle(label)}
                       </h3>
 
-                      {factsLine && (
-                        <p className="mt-1 text-xs leading-relaxed text-ink/80">
-                          {factsLine}
-                        </p>
-                      )}
+                      {/* Row 3: Origin / Variety / Process / Altitude */}
+                      <p className="mt-1 truncate text-[0.72rem] text-ink/80">
+                        {factsLine || "\u00A0"}
+                      </p>
 
-                      {dateMeta && (
-                        <p className="mt-0.5 text-[0.72rem] leading-relaxed text-muted">
-                          {dateMeta}
-                        </p>
-                      )}
+                      {/* Row 4: Roast / Date / Peak / Weight */}
+                      <p className="mt-0.5 truncate text-[0.68rem] text-muted">
+                        {dateMeta || "\u00A0"}
+                      </p>
 
+                      {/* Row 5: Tasting notes (up to 2 compact lines, never stretches card) */}
                       {label.tastingNotes.length > 0 && (
-                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        <div className="mt-1.5 flex max-h-[38px] flex-wrap gap-1 overflow-hidden">
                           {label.tastingNotes.map((note, idx) => (
                             <span
                               key={`${note}-${idx}`}
-                              className="inline-flex items-center gap-1 rounded-full bg-paper/90 px-2 py-0.5 text-[0.68rem] text-ink/85"
+                              className="inline-flex items-center gap-1 rounded-full bg-paper/90 px-1.5 py-0.5 text-[0.62rem] leading-none text-ink/85"
                             >
                               <span
                                 className="h-1.5 w-1.5 shrink-0 rounded-full"
@@ -998,20 +999,19 @@ export default function LibraryPage() {
                       )}
                     </Link>
 
-                    {named.length > 0 && (
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {named.map((b) => (
-                          <Link
-                            key={b.id}
-                            href={`/b/${label.id}?brew=${b.id}`}
-                            prefetch={false}
-                            className="max-w-full truncate rounded-full border border-almond/40 bg-paper px-2.5 py-0.5 text-[0.68rem] font-semibold text-muted transition hover:border-ink hover:text-ink"
-                          >
-                            {b.name.trim()}
-                          </Link>
-                        ))}
-                      </div>
-                    )}
+                    {/* Bottom baseline: Brew method chips */}
+                    <div className="mt-1.5 flex min-h-[22px] items-center gap-1.5 overflow-x-auto">
+                      {named.map((b) => (
+                        <Link
+                          key={b.id}
+                          href={`/b/${label.id}?brew=${b.id}`}
+                          prefetch={false}
+                          className="shrink-0 rounded-full border border-almond/40 bg-paper px-2.5 py-0.5 text-[0.64rem] font-semibold text-muted transition hover:border-ink hover:text-ink"
+                        >
+                          {b.name.trim()}
+                        </Link>
+                      ))}
+                    </div>
                   </div>
 
                   {/* Star at top-right corner, borderless */}
