@@ -254,6 +254,10 @@ export function isGroupPinned(g: LabelGroup): boolean {
   return /^(in\s*stock|out\s*of\s*stock)$/i.test(g.name.trim());
 }
 
+export function isInStockGroup(g: LabelGroup): boolean {
+  return /^in\s*stock$/i.test(g.name.trim());
+}
+
 /** Chip colours cycled through as groups are created. */
 export const GROUP_COLORS = [
   "#8A5A2B",
@@ -292,6 +296,8 @@ export type CoffeeLabel = {
   netWeight: string;
   /** starred in the library — a bag that brewed well and is worth repeating */
   favorite: boolean;
+  /** ordered again and on the way (shows delivery truck badge on the card) */
+  restocking: boolean;
   /** optional compressed square photo of the coffee bag (data URL, "" when unset) */
   photo: string;
   brews: BrewMethod[];
@@ -819,6 +825,7 @@ export function emptyLabel(): CoffeeLabel {
     tastingNotes: [],
     netWeight: "",
     favorite: false,
+    restocking: false,
     photo: "",
     showRest: true,
     restFrom: 0,
@@ -920,6 +927,7 @@ export function normalizeLabel(raw: Partial<CoffeeLabel> & { id: string }): Coff
   return {
     ...base,
     ...rest,
+    restocking: Boolean(raw.restocking),
     photo: typeof raw.photo === "string" ? raw.photo : "",
     brewSize,
     brewCustomW,

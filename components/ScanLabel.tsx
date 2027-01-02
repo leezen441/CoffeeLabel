@@ -120,7 +120,7 @@ export default function ScanLabel({
         setStage({
           at: "review",
           scan: res.result,
-          draft: { ...labelFromScan(res.result), photo: bagPhoto },
+          draft: { ...labelFromScan(res.result), photo: bagPhoto, restocking: true },
           photos: picked.map((p) => p.thumb),
           photoIndex: 0,
           via: res.provider,
@@ -150,7 +150,7 @@ export default function ScanLabel({
       setStage({
         at: "review",
         scan: local.result,
-        draft: { ...labelFromScan(local.result), photo: bagPhoto },
+        draft: { ...labelFromScan(local.result), photo: bagPhoto, restocking: true },
         photos: rotatedThumbs,
         photoIndex: 0,
         via: "device",
@@ -170,7 +170,7 @@ export default function ScanLabel({
         setStage({
           at: "review",
           scan: res.result,
-          draft: labelFromScan(res.result),
+          draft: { ...labelFromScan(res.result), restocking: true },
           photos: [],
           photoIndex: 0,
           via: res.provider,
@@ -190,7 +190,7 @@ export default function ScanLabel({
       setStage({
         at: "review",
         scan: parsed,
-        draft: labelFromScan(parsed),
+        draft: { ...labelFromScan(parsed), restocking: true },
         photos: [],
         photoIndex: 0,
         via: "device",
@@ -588,6 +588,21 @@ export default function ScanLabel({
                       onChange={(e) => edit({ tastingNotes: splitCommas(e.target.value) })}
                     />
                   </Field>
+
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-line bg-paper/70 px-3 py-2">
+                    <input
+                      type="checkbox"
+                      checked={stage.draft.restocking}
+                      onChange={(e) => edit({ restocking: e.target.checked })}
+                      className="h-4 w-4 accent-ink"
+                    />
+                    <span className="text-xs font-semibold text-ink">
+                      {tr("restocking")}
+                    </span>
+                    <span className="text-[0.7rem] text-muted">
+                      — {tr("restockingHint")}
+                    </span>
+                  </label>
                 </div>
 
                 {stage.scan.unsure.length > 0 && (

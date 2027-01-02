@@ -25,6 +25,7 @@ import {
   ROAST_PALETTES,
   emptyBrew,
   flavorColor,
+  isInStockGroup,
   labelTitle,
   pourLabel,
   restWindow,
@@ -242,12 +243,12 @@ export default function LabelEditor({ id }: { id: string }) {
           </Link>
           <select
             className="select w-auto"
-            value={label.groupId}
+            value={label.groupId || groups.find(isInStockGroup)?.id || ""}
             onChange={(e) => update({ groupId: e.target.value })}
             aria-label={tr("fGroup")}
             title={groups.length ? tr("filterByThis") : tr("createGroupsHint")}
           >
-            <option value="">{tr("noGroup")}</option>
+            {!groups.some(isInStockGroup) && <option value="">{tr("noGroup")}</option>}
             {groups.map((g) => (
               <option key={g.id} value={g.id}>
                 {g.name}
@@ -336,6 +337,42 @@ export default function LabelEditor({ id }: { id: string }) {
                 </div>
               </div>
             </div>
+
+            {/* Restocking checkbox (shows moving delivery truck badge on library card) */}
+            <label className="mb-4 flex cursor-pointer items-center gap-3 rounded-xl border border-line bg-paper/70 px-3.5 py-2.5 transition hover:border-almond">
+              <input
+                type="checkbox"
+                checked={label.restocking}
+                onChange={(e) => update({ restocking: e.target.checked })}
+                className="h-4 w-4 accent-ink"
+              />
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="shrink-0 text-cocoa"
+                aria-hidden="true"
+              >
+                <path d="M1 7h3M2 11h2" />
+                <path d="M5 6h10v9H5z" />
+                <path d="M15 9h3.5l2.5 3v3h-6V9z" />
+                <circle cx="8.5" cy="17" r="1.8" />
+                <circle cx="17.5" cy="17" r="1.8" />
+              </svg>
+              <span className="min-w-0 flex-1">
+                <span className="block text-xs font-semibold text-ink">
+                  {tr("restocking")}
+                </span>
+                <span className="block text-[0.7rem] text-muted">
+                  {tr("restockingHint")}
+                </span>
+              </span>
+            </label>
 
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="field">

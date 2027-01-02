@@ -89,6 +89,13 @@ const DICT = {
   },
   pinToBar: { en: "Show in quick bar", th: "แสดงบนแถบด่วน" },
   unpinFromBar: { en: "Hide from quick bar", th: "ซ่อนจากแถบด่วน" },
+  restocking: { en: "Restocking", th: "ของกำลังมา" },
+  restockingHint: {
+    en: "Ordered again — on the way",
+    th: "สั่งเพิ่มแล้ว ของกำลังจัดส่ง",
+  },
+  markRestocking: { en: "Mark as restocking", th: "ติ๊กว่าของกำลังมา" },
+  clearRestocking: { en: "Clear restocking", th: "เอาสถานะของกำลังมาออก" },
   allMethods: { en: "All methods", th: "ทุกวิธีชง" },
   methodFilter: { en: "Method Filter", th: "กรองวิธีชง" },
   filterByMethod: { en: "Show bags with this brew method", th: "แสดงเมล็ดที่มีวิธีชงนี้" },

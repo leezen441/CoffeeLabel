@@ -30,6 +30,7 @@ import {
   formatDateRange,
   formatWeight,
   isGroupPinned,
+  isInStockGroup,
   labelSize,
   labelTitle,
   processText,
@@ -122,6 +123,7 @@ export default function LibraryPage() {
   /** lowercase brew-method name, "" = any method */
   const [pickedMethod, setMethod] = useState("");
   const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const [onlyRestocking, setOnlyRestocking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [viewing, setViewing] = useState<CoffeeLabel | null>(null);
   /** open card menu: either main actions ("actions") or group picker ("group") */
@@ -171,9 +173,15 @@ export default function LibraryPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [menu]);
 
+  const inStockGroupId = useMemo(
+    () => groups.find(isInStockGroup)?.id ?? "",
+    [groups],
+  );
+
+  /** Any label without an explicit group falls into In Stock (no Ungrouped bucket). */
   const groupOf = useCallback(
-    (l: CoffeeLabel) => l.groupId || UNGROUPED,
-    [],
+    (l: CoffeeLabel) => l.groupId || inStockGroupId || UNGROUPED,
+    [inStockGroupId],
   );
 
   /**
@@ -181,7 +189,7 @@ export default function LibraryPage() {
    * a stale id would silently filter the whole library down to nothing.
    */
   const active = useMemo(() => {
-    const known = new Set([UNGROUPED, ...groups.map((g) => g.id)]);
+    const known = new Set(groups.map((g) => g.id));
     return new Set(savedGroups.filter((id) => known.has(id)));
   }, [savedGroups, groups]);
 
@@ -195,6 +203,8 @@ export default function LibraryPage() {
   // Unstarring the last one hides the pill, so the filter stops with it rather
   // than leaving an empty library and nothing left to switch off.
   const favoritesOnly = favoriteCount > 0 && onlyFavorites;
+  const restockingCount = (labels ?? []).filter((l) => l.restocking).length;
+  const restockingOnly = restockingCount > 0 && onlyRestocking;
 
   /**
    * Every brew-method name used on any label, with how many bags carry it.
@@ -267,6 +277,7 @@ export default function LibraryPage() {
       if (active.size > 0 && !active.has(groupOf(l))) return false;
       if (ready !== "all" && restStatus(l).status !== ready) return false;
       if (favoritesOnly && !l.favorite) return false;
+      if (restockingOnly && !l.restocking) return false;
       if (method && !l.brews.some((b) => b.name.trim().toLowerCase() === method))
         return false;
       if (words.length === 0) return true;
@@ -276,7 +287,7 @@ export default function LibraryPage() {
       const hay = searchText(l);
       return words.every((word) => hay.includes(word));
     });
-  }, [labels, query, active, ready, favoritesOnly, method, groupOf, searchText]);
+  }, [labels, query, active, ready, favoritesOnly, restockingOnly, method, groupOf, searchText]);
 
   const readyCounts = useMemo(() => {
     const m = { peak: 0, resting: 0, past: 0 };
@@ -302,6 +313,18 @@ export default function LibraryPage() {
       setLabels(put(await store.saveLabel(next)));
     } catch {
       await refresh(); // the save did not land; show what is really stored
+    }
+  }
+
+  async function toggleRestocking(label: CoffeeLabel) {
+    const next = { ...label, restocking: !label.restocking };
+    const put = (l: CoffeeLabel) => (all: CoffeeLabel[] | null) =>
+      all?.map((x) => (x.id === l.id ? l : x)) ?? all;
+    setLabels(put(next));
+    try {
+      setLabels(put(await store.saveLabel(next)));
+    } catch {
+      await refresh();
     }
   }
 
@@ -423,17 +446,19 @@ export default function LibraryPage() {
     }
   }
 
-  /** A label read off a bag photo. What was read is kept so the next scan
-   *  can be told about anything you change afterwards. */
+  /** A label read off a bag photo. Defaults to In Stock when that group exists. */
   async function createFromScan(label: CoffeeLabel, scan: ScanResult) {
     setBusy(true);
     try {
-      await store.saveLabel(label);
+      const withStock = label.groupId || !inStockGroupId
+        ? label
+        : { ...label, groupId: inStockGroupId };
+      await store.saveLabel(withStock);
       // Anything corrected on the review screen is a correction already.
-      rememberCorrections(scan, label);
+      rememberCorrections(scan, withStock);
       // Kept so later fixes in the editor count too.
-      stashScan(label.id, scan);
-      router.push(`/editor/${label.id}`);
+      stashScan(withStock.id, scan);
+      router.push(`/editor/${withStock.id}`);
     } finally {
       setBusy(false);
     }
@@ -442,7 +467,12 @@ export default function LibraryPage() {
   async function createNew() {
     setBusy(true);
     try {
-      const label = newLabel();
+      const base = newLabel();
+      const label = {
+        ...base,
+        ...(inStockGroupId ? { groupId: inStockGroupId } : {}),
+        restocking: true,
+      };
       await store.saveLabel(label);
       router.push(`/editor/${label.id}`);
     } finally {
@@ -453,7 +483,9 @@ export default function LibraryPage() {
   async function addSample() {
     setBusy(true);
     try {
-      await store.saveLabel(sampleLabel());
+      const base = sampleLabel();
+      const label = inStockGroupId ? { ...base, groupId: inStockGroupId } : base;
+      await store.saveLabel(label);
       await refresh();
     } finally {
       setBusy(false);
@@ -496,7 +528,10 @@ export default function LibraryPage() {
   );
   const unpinnedActiveCount = [...active].filter((id) => !pinnedGroupIds.has(id)).length;
   const extraFilterCount =
-    unpinnedActiveCount + (method ? 1 : 0) + (ready !== "all" ? 1 : 0);
+    unpinnedActiveCount +
+    (method ? 1 : 0) +
+    (ready !== "all" ? 1 : 0) +
+    (restockingOnly ? 1 : 0);
 
   /** Featured bean for the MOYA-style hero card: top Ready bean, else latest. */
   const featured = useMemo(() => {
@@ -517,7 +552,8 @@ export default function LibraryPage() {
     return "greetEvening";
   }, []);
 
-  const isAllActive = ready === "all" && !favoritesOnly && active.size === 0 && !method;
+  const isAllActive =
+    ready === "all" && !favoritesOnly && !restockingOnly && active.size === 0 && !method;
 
   return (
     <div className="flex-1 bg-paper pb-24">
@@ -780,6 +816,21 @@ export default function LibraryPage() {
                     </button>
                   );
                 })}
+              {restockingCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setOnlyRestocking((on) => !on)}
+                  aria-pressed={restockingOnly}
+                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                    restockingOnly
+                      ? "bg-cocoa text-paper"
+                      : "bg-card text-muted hover:text-ink"
+                  }`}
+                >
+                  <TruckIcon />
+                  {tr("restocking")} <span className="tabular-nums opacity-75">{restockingCount}</span>
+                </button>
+              )}
               {!isAllActive && (
                 <button
                   type="button"
@@ -788,6 +839,7 @@ export default function LibraryPage() {
                     saveGroups([]);
                     setReady("all");
                     setOnlyFavorites(false);
+                    setOnlyRestocking(false);
                     setMethod("");
                   }}
                 >
@@ -812,15 +864,6 @@ export default function LibraryPage() {
                   onDelete={() => removeGroup(g)}
                 />
               ))}
-              {(counts.get(UNGROUPED) ?? 0) > 0 && (
-                <GroupChip
-                  name={tr("ungrouped")}
-                  color="#9E8975"
-                  count={counts.get(UNGROUPED) ?? 0}
-                  on={active.has(UNGROUPED)}
-                  onToggle={() => toggleGroup(UNGROUPED)}
-                />
-              )}
               <button
                 type="button"
                 className="btn btn-ghost text-xs"
@@ -862,7 +905,7 @@ export default function LibraryPage() {
               const restMeta =
                 rest.status === "unknown" ? null : REST_STATUS_META[rest.status];
               const named = label.brews.filter((b) => b.name.trim());
-              const cardGroup = groups.find((x) => x.id === label.groupId);
+              const cardGroup = groups.find((x) => x.id === groupOf(label));
               const roastPalette = ROAST_PALETTES[label.roastLevel] ?? ROAST_PALETTES[3];
               const roastInfo = ROAST_LEVELS[label.roastLevel] ?? ROAST_LEVELS[3];
               const factsLine = [
@@ -945,8 +988,17 @@ export default function LibraryPage() {
                         )}
                       </Link>
 
-                      {(cardGroup || restMeta) && (
+                      {(cardGroup || restMeta || label.restocking) && (
                         <div className="flex w-full flex-col gap-1">
+                          {label.restocking && (
+                            <span
+                              className="inline-flex w-full items-center justify-center gap-1 rounded-full bg-cocoa px-1.5 py-0.5 text-center text-[0.55rem] font-semibold text-paper"
+                              title={tr("restockingHint")}
+                            >
+                              <TruckIcon />
+                              <span className="truncate">{tr("restocking")}</span>
+                            </span>
+                          )}
                           {cardGroup && (
                             <span
                               className="inline-flex w-full items-center justify-center gap-1 rounded-full bg-paper px-1.5 py-0.5 text-center text-[0.55rem] font-semibold text-ink/85"
@@ -1162,6 +1214,21 @@ export default function LibraryPage() {
                 <button
                   type="button"
                   role="menuitem"
+                  onClick={() => {
+                    const target = menu.label;
+                    setMenu(null);
+                    void toggleRestocking(target);
+                  }}
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-xs font-medium text-ink transition hover:bg-brand-soft"
+                >
+                  <TruckIcon />
+                  <span>
+                    {menu.label.restocking ? tr("clearRestocking") : tr("markRestocking")}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
                   onClick={() => setMenu({ ...menu, mode: "group" })}
                   className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-xs font-medium text-ink transition hover:bg-brand-soft"
                 >
@@ -1205,18 +1272,20 @@ export default function LibraryPage() {
                 <p className="truncate px-3 py-1.5 text-xs text-muted">
                   {tr("moveToGroup")}
                 </p>
-                <GroupOption
-                  name={tr("noGroup")}
-                  color="#8b7a68"
-                  on={!menu.label.groupId}
-                  onSelect={() => moveToGroup(menu.label, "")}
-                />
+                {!inStockGroupId && (
+                  <GroupOption
+                    name={tr("noGroup")}
+                    color="#8b7a68"
+                    on={!menu.label.groupId}
+                    onSelect={() => moveToGroup(menu.label, "")}
+                  />
+                )}
                 {groups.map((g) => (
                   <GroupOption
                     key={g.id}
                     name={g.name}
                     color={g.color}
-                    on={menu.label.groupId === g.id}
+                    on={groupOf(menu.label) === g.id}
                     onSelect={() => moveToGroup(menu.label, g.id)}
                   />
                 ))}
@@ -1609,6 +1678,29 @@ function PlusNavIcon() {
       <circle cx="12" cy="12" r="8.5" />
       <path d="M12 8.5v7M8.5 12h7" />
     </Svg>
+  );
+}
+
+function TruckIcon() {
+  return (
+    <svg
+      width="13"
+      height="13"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <path d="M1 7h3M2 11h2" />
+      <path d="M5 6h10v9H5z" />
+      <path d="M15 9h3.5l2.5 3v3h-6V9z" />
+      <circle cx="8.5" cy="17" r="1.8" />
+      <circle cx="17.5" cy="17" r="1.8" />
+    </svg>
   );
 }
 
