@@ -590,7 +590,7 @@ export default function Sticker({
   // Altitude is kept out of the joined line — it gets a line of its own.
   const originBits = [label.variety, processText(label), label.origin].filter(Boolean);
   const altitude = (label.altitude ?? "").trim();
-  const altitudeShown = mono ? "" : altitude;
+  const altitudeShown = altitude;
   const brews = label.brews.filter((b) => b.name.trim() || brewHasDetail(b));
   /** Names with no recipe behind them are a suggestion, not a guide. */
   const anyDetail = brews.some(brewHasDetail);
@@ -607,12 +607,8 @@ export default function Sticker({
   // The rest track spans 0 → (window end + 50%), so the peak block sits in the
   // middle third and there is visible room after it.
   const restSpan = Math.max(rest.to * 1.5, rest.to + 7);
-  /**
-   * The thermal bag label is its own card rather than the colour sticker in
-   * black and white — a ruled grid, in the arrangement asked for. The recipe
-   * sticker is not a bag label, so it keeps the ordinary layout.
-   */
-  const thermalCard = mono && !brewOnly;
+  /** Thermal now shares the unified specialty editorial layout in crisp B&W. */
+  const thermalCard = false;
 
   const roastBeans = (
     <div className="cl-beans" aria-label={`Roast level ${label.roastLevel} of 5`}>
@@ -725,15 +721,15 @@ export default function Sticker({
           <div className="cl-head">
             <div className="cl-roaster">{ph(label.roaster, "Roaster name")}</div>
             <div className="cl-roast">
-              {mono ? (
-                roastBeans
-              ) : (
-                <div className="cl-beans" aria-label={`Roast level ${label.roastLevel} of 5`}>
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <Bean key={n} filled={n <= label.roastLevel} color="#F8F4EE" />
-                  ))}
-                </div>
-              )}
+              <div className="cl-beans" aria-label={`Roast level ${label.roastLevel} of 5`}>
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <Bean
+                    key={n}
+                    filled={n <= label.roastLevel}
+                    color={mono ? "#FFFFFF" : "#F8F4EE"}
+                  />
+                ))}
+              </div>
               <span className="cl-roast-name">{roast.name}</span>
             </div>
           </div>
@@ -742,90 +738,54 @@ export default function Sticker({
         <h1 className="cl-name">{ph(label.coffeeName, "Coffee name")}</h1>
 
         {!brewOnly && (originBits.length > 0 || altitudeShown || preview) && (
-          mono ? (
-            <div className="cl-origin">
-              {originBits.length === 0 && !altitudeShown && preview && (
-                <span className="cl-placeholder">Variety · Process · Origin</span>
-              )}
-              {label.variety && (
-                <span className="cl-origin-item">
-                  <OriginIcon kind="variety" />
-                  <b>{label.variety}</b>
-                </span>
-              )}
-              {processText(label) && (
-                <span className="cl-origin-item">
-                  <OriginIcon kind="process" />
-                  <b>{processText(label)}</b>
-                </span>
-              )}
-              {label.origin && (
-                <span className="cl-origin-item">
-                  <OriginIcon kind="origin" />
-                  <b>{label.origin}</b>
-                </span>
-              )}
-              {altitudeShown && (
-                <span className="cl-origin-item cl-altitude">
-                  <OriginIcon kind="altitude" />
-                  <b>{altitudeShown}</b>
-                </span>
-              )}
-            </div>
-          ) : (
-            <div className="cl-spec-grid">
-              {originBits.length === 0 && !altitudeShown && preview && (
-                <span className="cl-placeholder">Origin · Process · Variety · Altitude</span>
-              )}
-              {label.origin && (
-                <div className="cl-spec-cell">
-                  <span className="cl-spec-k">Origin</span>
-                  <span className="cl-spec-v">{label.origin}</span>
-                </div>
-              )}
-              {processText(label) && (
-                <div className="cl-spec-cell">
-                  <span className="cl-spec-k">Process</span>
-                  <span className="cl-spec-v">{processText(label)}</span>
-                </div>
-              )}
-              {label.variety && (
-                <div className="cl-spec-cell">
-                  <span className="cl-spec-k">Variety</span>
-                  <span className="cl-spec-v">{label.variety}</span>
-                </div>
-              )}
-              {altitudeShown && (
-                <div className="cl-spec-cell">
-                  <span className="cl-spec-k">Altitude</span>
-                  <span className="cl-spec-v">{altitudeShown}</span>
-                </div>
-              )}
-            </div>
-          )
+          <div className="cl-spec-grid">
+            {originBits.length === 0 && !altitudeShown && preview && (
+              <span className="cl-placeholder">Origin · Process · Variety · Altitude</span>
+            )}
+            {label.origin && (
+              <div className="cl-spec-cell">
+                <span className="cl-spec-k">Origin</span>
+                <span className="cl-spec-v">{label.origin}</span>
+              </div>
+            )}
+            {processText(label) && (
+              <div className="cl-spec-cell">
+                <span className="cl-spec-k">Process</span>
+                <span className="cl-spec-v">{processText(label)}</span>
+              </div>
+            )}
+            {label.variety && (
+              <div className="cl-spec-cell">
+                <span className="cl-spec-k">Variety</span>
+                <span className="cl-spec-v">{label.variety}</span>
+              </div>
+            )}
+            {altitudeShown && (
+              <div className="cl-spec-cell">
+                <span className="cl-spec-k">Altitude</span>
+                <span className="cl-spec-v">{altitudeShown}</span>
+              </div>
+            )}
+          </div>
         )}
 
         {!brewOnly && label.tastingNotes.length > 0 && (
-          mono ? (
-            <div className="cl-notes cl-notes-plain">
-              {label.tastingNotes.join(" · ")}
-            </div>
-          ) : (
-            <div className="cl-notes-box">
-              <span className="cl-notes-k">Tasting Notes</span>
-              <div className="cl-notes">
-                {label.tastingNotes.map((note) => (
-                  <span key={note} className="cl-note">
+          <div className="cl-notes-box">
+            <span className="cl-notes-k">Tasting Notes</span>
+            <div className="cl-notes">
+              {label.tastingNotes.map((note) => (
+                <span key={note} className="cl-note">
+                  {!mono && (
                     <span
                       className="cl-note-dot"
                       style={{ background: flavorColor(note) }}
                     />
-                    {note}
-                  </span>
-                ))}
-              </div>
+                  )}
+                  {note}
+                </span>
+              ))}
             </div>
-          )
+          </div>
         )}
 
         {!beansOnly && brews.length > 0 && <div className="cl-rule" />}
@@ -985,7 +945,7 @@ export default function Sticker({
                     <b>{formatDate(label.roastDate)}</b>
                   </span>
                 )}
-                {bb && !mono && (
+                {bb && (
                   <span className="cl-foot-cell">
                     <span className="cl-foot-k">Best before</span>
                     <b>{formatDate(bb)}</b>

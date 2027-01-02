@@ -820,49 +820,60 @@ body {
  * the block if that leaves too much to fit.
  */
 .cl-frame.cl-mono {
-  --u: calc(var(--lw) / 58);
+  --u: calc(var(--lw) / 100);
   background: #ffffff;
   color: #000000;
-  border-top: none;
-  box-shadow: none;
-  padding: calc(1.2 * var(--u)) calc(2.6 * var(--u));
+  box-shadow: inset 0 0 0 max(1px, calc(0.32 * var(--u))) #000000;
+  padding: calc(3.2 * var(--u)) calc(3.8 * var(--u)) calc(3 * var(--u));
+}
+
+.cl-mono .cl-fit {
+  gap: calc(1.7 * var(--u));
 }
 
 .cl-mono .cl-head {
-  background: transparent;
-  color: #000000;
-  border-radius: 0;
-  padding: 0;
-  border-bottom: none;
+  background: #000000;
+  color: #ffffff;
+  border-radius: calc(1.2 * var(--u));
+  padding: calc(1.5 * var(--u)) calc(2.4 * var(--u));
 }
 
 .cl-mono .cl-roaster,
 .cl-mono .cl-roast-name {
+  color: #ffffff;
+}
+
+.cl-mono .cl-name,
+.cl-mono .cl-spec-v,
+.cl-mono .cl-notes,
+.cl-mono .cl-foot,
+.cl-mono .cl-foot b {
   color: #000000;
 }
 
-.cl-mono .cl-foot-cell {
-  flex-direction: row;
-  gap: calc(0.7 * var(--u));
-  align-items: baseline;
+.cl-mono .cl-spec-grid {
+  border-top-color: #000000;
 }
 
+.cl-mono .cl-spec-k,
+.cl-mono .cl-notes-k,
 .cl-mono .cl-foot-k {
-  font-size: inherit;
-  font-weight: 400;
-  letter-spacing: 0;
-  text-transform: none;
   color: #000000;
+}
+
+.cl-mono .cl-notes-box {
+  background: #ffffff;
+  border: max(1px, calc(0.22 * var(--u))) solid #000000;
 }
 
 .cl-mono .cl-note {
-  padding: 0;
-  border: none;
-  background: transparent;
+  background: #ffffff;
+  border: max(0.75px, calc(0.18 * var(--u))) solid #000000;
+  color: #000000;
 }
 
-.cl-mono .cl-fit {
-  gap: calc(0.55 * var(--u));
+.cl-mono .cl-rule {
+  background: #000000;
 }
 
 /* One line, always — see the roaster pass in Sticker.tsx. A name long enough
