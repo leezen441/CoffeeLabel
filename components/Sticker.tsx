@@ -725,7 +725,15 @@ export default function Sticker({
           <div className="cl-head">
             <div className="cl-roaster">{ph(label.roaster, "Roaster name")}</div>
             <div className="cl-roast">
-              {roastBeans}
+              {mono ? (
+                roastBeans
+              ) : (
+                <div className="cl-beans" aria-label={`Roast level ${label.roastLevel} of 5`}>
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <Bean key={n} filled={n <= label.roastLevel} color="#F8F4EE" />
+                  ))}
+                </div>
+              )}
               <span className="cl-roast-name">{roast.name}</span>
             </div>
           </div>
@@ -734,58 +742,88 @@ export default function Sticker({
         <h1 className="cl-name">{ph(label.coffeeName, "Coffee name")}</h1>
 
         {!brewOnly && (originBits.length > 0 || altitudeShown || preview) && (
-
-          <div className="cl-origin">
-            {originBits.length === 0 && !altitudeShown && preview && (
-              <span className="cl-placeholder">Variety · Process · Origin</span>
-            )}
-            {label.variety && (
-              <span className="cl-origin-item">
-                <OriginIcon kind="variety" />
-                <b>{label.variety}</b>
-              </span>
-            )}
-            {processText(label) && (
-              <span className="cl-origin-item">
-                <OriginIcon kind="process" />
-                <b>{processText(label)}</b>
-              </span>
-            )}
-            {label.origin && (
-              <span className="cl-origin-item">
-                <OriginIcon kind="origin" />
-                <b>{label.origin}</b>
-              </span>
-            )}
-            {altitudeShown && (
-              <span className="cl-origin-item cl-altitude">
-                <OriginIcon kind="altitude" />
-                <b>{altitudeShown}</b>
-              </span>
-            )}
-          </div>
+          mono ? (
+            <div className="cl-origin">
+              {originBits.length === 0 && !altitudeShown && preview && (
+                <span className="cl-placeholder">Variety · Process · Origin</span>
+              )}
+              {label.variety && (
+                <span className="cl-origin-item">
+                  <OriginIcon kind="variety" />
+                  <b>{label.variety}</b>
+                </span>
+              )}
+              {processText(label) && (
+                <span className="cl-origin-item">
+                  <OriginIcon kind="process" />
+                  <b>{processText(label)}</b>
+                </span>
+              )}
+              {label.origin && (
+                <span className="cl-origin-item">
+                  <OriginIcon kind="origin" />
+                  <b>{label.origin}</b>
+                </span>
+              )}
+              {altitudeShown && (
+                <span className="cl-origin-item cl-altitude">
+                  <OriginIcon kind="altitude" />
+                  <b>{altitudeShown}</b>
+                </span>
+              )}
+            </div>
+          ) : (
+            <div className="cl-spec-grid">
+              {originBits.length === 0 && !altitudeShown && preview && (
+                <span className="cl-placeholder">Origin · Process · Variety · Altitude</span>
+              )}
+              {label.origin && (
+                <div className="cl-spec-cell">
+                  <span className="cl-spec-k">Origin</span>
+                  <span className="cl-spec-v">{label.origin}</span>
+                </div>
+              )}
+              {processText(label) && (
+                <div className="cl-spec-cell">
+                  <span className="cl-spec-k">Process</span>
+                  <span className="cl-spec-v">{processText(label)}</span>
+                </div>
+              )}
+              {label.variety && (
+                <div className="cl-spec-cell">
+                  <span className="cl-spec-k">Variety</span>
+                  <span className="cl-spec-v">{label.variety}</span>
+                </div>
+              )}
+              {altitudeShown && (
+                <div className="cl-spec-cell">
+                  <span className="cl-spec-k">Altitude</span>
+                  <span className="cl-spec-v">{altitudeShown}</span>
+                </div>
+              )}
+            </div>
+          )
         )}
 
         {!brewOnly && label.tastingNotes.length > 0 && (
-          /* One plain line on a thermal label. The dot is what tells the
-             flavours apart, and in a single colour it tells you nothing while
-             costing the width that pushes four notes onto a second line —
-             which on a 30 mm label is a row the dates need more. */
           mono ? (
             <div className="cl-notes cl-notes-plain">
               {label.tastingNotes.join(" · ")}
             </div>
           ) : (
-            <div className="cl-notes">
-              {label.tastingNotes.map((note) => (
-                <span key={note} className="cl-note">
-                  <span
-                    className="cl-note-dot"
-                    style={{ background: flavorColor(note) }}
-                  />
-                  {note}
-                </span>
-              ))}
+            <div className="cl-notes-box">
+              <span className="cl-notes-k">Tasting Notes</span>
+              <div className="cl-notes">
+                {label.tastingNotes.map((note) => (
+                  <span key={note} className="cl-note">
+                    <span
+                      className="cl-note-dot"
+                      style={{ background: flavorColor(note) }}
+                    />
+                    {note}
+                  </span>
+                ))}
+              </div>
             </div>
           )
         )}
@@ -940,22 +978,23 @@ export default function Sticker({
             <div className="cl-rule" />
 
             <div className="cl-foot">
-              {/* Separate spans, each nowrap: a line break can only fall
-                  between facts, never inside "Best before" or a date. */}
               <div className="cl-foot-meta">
                 {label.roastDate && (
-                  <span>
-                    Roasted <b>{formatDate(label.roastDate)}</b>
+                  <span className="cl-foot-cell">
+                    <span className="cl-foot-k">Roasted</span>
+                    <b>{formatDate(label.roastDate)}</b>
                   </span>
                 )}
                 {bb && !mono && (
-                  <span>
-                    Best before <b>{formatDate(bb)}</b>
+                  <span className="cl-foot-cell">
+                    <span className="cl-foot-k">Best before</span>
+                    <b>{formatDate(bb)}</b>
                   </span>
                 )}
                 {label.netWeight && (
-                  <span>
-                    Net <b>{formatWeight(label.netWeight)}</b>
+                  <span className="cl-foot-cell">
+                    <span className="cl-foot-k">Net Wt</span>
+                    <b>{formatWeight(label.netWeight)}</b>
                   </span>
                 )}
               </div>

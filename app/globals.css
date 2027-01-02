@@ -185,15 +185,14 @@ body {
   width: var(--lw);
   height: var(--lh);
   --u: calc(var(--lw) / 100);
-  background: var(--cl-paper);
-  color: var(--cl-ink);
+  background: #f8f4ee;
+  color: #2c1b0e;
   font-family: var(--font-ui);
   overflow: hidden;
   position: relative;
   box-sizing: border-box;
-  /* Specialty coffee roastery editorial frame: top accent bar + fine inner border */
-  border-top: calc(1.7 * var(--u)) solid var(--cl-ink);
-  box-shadow: inset 0 0 0 max(0.75px, calc(0.22 * var(--u))) var(--cl-rule);
+  /* Crisp architectural border around the entire specialty label */
+  box-shadow: inset 0 0 0 max(1px, calc(0.28 * var(--u))) #dcd2c4;
   padding: calc(3.2 * var(--u)) calc(3.8 * var(--u)) calc(3 * var(--u));
   display: flex;
   /* flex-start keeps .cl-fit at its natural height so overflow is measurable */
@@ -206,26 +205,29 @@ body {
   transform-origin: top left;
   display: flex;
   flex-direction: column;
-  gap: calc(1.45 * var(--u));
+  gap: calc(1.7 * var(--u));
   width: 100%;
   flex: none;
 }
 
+/* Signature Espresso header band inside the sticker */
 .cl-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: calc(2 * var(--u));
-  padding-bottom: calc(1 * var(--u));
-  border-bottom: max(0.5px, calc(0.16 * var(--u))) solid var(--cl-rule);
+  background: #2c1b0e;
+  color: #f8f4ee;
+  border-radius: calc(1.2 * var(--u));
+  padding: calc(1.5 * var(--u)) calc(2.4 * var(--u));
 }
 
 .cl-roaster {
-  font-size: calc(2.7 * var(--u) * var(--roaster-fit, 1));
+  font-size: calc(2.55 * var(--u) * var(--roaster-fit, 1));
   font-weight: 700;
-  letter-spacing: calc(0.22 * var(--u));
+  letter-spacing: calc(0.24 * var(--u));
   text-transform: uppercase;
-  color: var(--cl-accent);
+  color: #f8f4ee;
   line-height: 1.2;
 }
 
@@ -233,46 +235,73 @@ body {
 .cl-roast {
   display: flex;
   align-items: center;
-  gap: calc(1.2 * var(--u) * var(--roast-fit, 1));
+  gap: calc(1.1 * var(--u) * var(--roast-fit, 1));
   flex-shrink: 0;
 }
 
 .cl-beans {
   display: flex;
-  gap: calc(0.5 * var(--u) * var(--roast-fit, 1));
+  gap: calc(0.45 * var(--u) * var(--roast-fit, 1));
 }
 
 .cl-bean {
-  width: calc(3 * var(--u) * var(--roast-fit, 1));
-  height: calc(3 * var(--u) * var(--roast-fit, 1));
+  width: calc(2.7 * var(--u) * var(--roast-fit, 1));
+  height: calc(2.7 * var(--u) * var(--roast-fit, 1));
   display: block;
 }
 
 .cl-roast-name {
-  font-size: calc(2.7 * var(--u) * var(--roast-fit, 1));
-  font-weight: 700;
-  letter-spacing: calc(0.1 * var(--u));
+  font-size: calc(2.3 * var(--u) * var(--roast-fit, 1));
+  font-weight: 600;
+  letter-spacing: calc(0.14 * var(--u));
   text-transform: uppercase;
-  color: var(--cl-muted);
+  color: #c8b6a2;
   white-space: nowrap;
 }
 
 .cl-name {
   font-family: var(--font-display);
-  /*
-   * One line, always. A name that wraps pushes every row below it down, which
-   * is the label laying itself out differently per bag; --name-fit shrinks just
-   * this line instead — see the name pass in Sticker.tsx.
-   */
-  font-size: calc(7 * var(--u) * var(--name-fit, 1));
-  line-height: 1.05;
+  font-size: calc(7.6 * var(--u) * var(--name-fit, 1));
+  line-height: 1.02;
   font-weight: 600;
-  letter-spacing: calc(-0.05 * var(--u));
-  margin: 0;
+  letter-spacing: calc(-0.04 * var(--u));
+  color: #2c1b0e;
+  margin: calc(0.4 * var(--u)) 0 0;
   white-space: nowrap;
   overflow: hidden;
-  /* for the rare name long enough that even the floor scale cannot hold it */
   overflow-wrap: anywhere;
+}
+
+/* 2-column architectural spec grid (Origin / Process / Variety / Altitude) */
+.cl-spec-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(1.3 * var(--u)) calc(2.6 * var(--u));
+  padding-top: calc(1.4 * var(--u));
+  border-top: max(0.75px, calc(0.18 * var(--u))) solid #dfd5c8;
+}
+
+.cl-spec-cell {
+  display: flex;
+  flex-direction: column;
+  gap: calc(0.25 * var(--u));
+  min-width: 0;
+}
+
+.cl-spec-k {
+  font-size: calc(1.85 * var(--u));
+  font-weight: 700;
+  letter-spacing: calc(0.16 * var(--u));
+  text-transform: uppercase;
+  color: #9e8975;
+  line-height: 1.1;
+}
+
+.cl-spec-v {
+  font-size: calc(2.75 * var(--u));
+  font-weight: 600;
+  color: #2c1b0e;
+  line-height: 1.2;
 }
 
 .cl-origin {
@@ -310,15 +339,33 @@ body {
   flex-basis: 100%;
 }
 
-/* ---- flavour notes: colour dot + name, coloured by SCA family ---- */
+/* ---- flavour notes: warm surface band with ivory pills + SCA dots ---- */
+
+.cl-notes-box {
+  display: flex;
+  flex-direction: column;
+  gap: calc(0.9 * var(--u));
+  background: #efe9e0;
+  border-radius: calc(1.2 * var(--u));
+  padding: calc(1.5 * var(--u)) calc(2 * var(--u));
+}
+
+.cl-notes-k {
+  font-size: calc(1.8 * var(--u));
+  font-weight: 700;
+  letter-spacing: calc(0.16 * var(--u));
+  text-transform: uppercase;
+  color: #685543;
+  line-height: 1;
+}
 
 .cl-notes {
   display: flex;
   flex-wrap: wrap;
-  gap: calc(0.8 * var(--u)) calc(1.1 * var(--u));
-  font-size: calc(2.55 * var(--u));
+  gap: calc(0.8 * var(--u)) calc(1 * var(--u));
+  font-size: calc(2.5 * var(--u));
   font-family: var(--font-ui);
-  color: var(--cl-ink);
+  color: #2c1b0e;
   line-height: 1.2;
 }
 
@@ -330,13 +377,13 @@ body {
   font-weight: 600;
   padding: calc(0.45 * var(--u)) calc(1.35 * var(--u));
   border-radius: 999px;
-  background: rgb(44 27 14 / 0.045);
-  border: max(0.5px, calc(0.14 * var(--u))) solid var(--cl-rule);
+  background: #f8f4ee;
+  border: max(0.5px, calc(0.14 * var(--u))) solid #dcd2c4;
 }
 
 .cl-note-dot {
-  width: calc(1.8 * var(--u));
-  height: calc(1.8 * var(--u));
+  width: calc(1.75 * var(--u));
+  height: calc(1.75 * var(--u));
   border-radius: 50%;
   flex-shrink: 0;
 }
@@ -654,21 +701,36 @@ body {
   align-items: flex-end;
   justify-content: space-between;
   gap: calc(2 * var(--u));
-  font-size: calc(2.7 * var(--u));
-  color: var(--cl-muted);
+  font-size: calc(2.6 * var(--u));
+  color: #685543;
 }
 
 .cl-foot b {
-  color: var(--cl-ink);
+  color: #2c1b0e;
   font-weight: 600;
 }
 
 .cl-foot-meta {
   display: flex;
   flex-wrap: wrap;
-  /* row-gap, column-gap — facts sit side by side and wrap as whole units */
-  gap: calc(0.4 * var(--u)) calc(2.4 * var(--u));
-  min-width: 0;
+  gap: calc(1 * var(--u)) calc(3.2 * var(--u));
+  align-items: baseline;
+}
+
+.cl-foot-cell {
+  display: inline-flex;
+  flex-direction: column;
+  gap: calc(0.2 * var(--u));
+  white-space: nowrap;
+}
+
+.cl-foot-k {
+  font-size: calc(1.7 * var(--u));
+  font-weight: 700;
+  letter-spacing: calc(0.14 * var(--u));
+  text-transform: uppercase;
+  color: #9e8975;
+  line-height: 1;
 }
 
 .cl-foot-meta > span {
@@ -759,22 +821,38 @@ body {
  */
 .cl-frame.cl-mono {
   --u: calc(var(--lw) / 58);
+  background: #ffffff;
+  color: #000000;
   border-top: none;
   box-shadow: none;
-  /*
-   * Less air, bigger type. Of a 50 x 30 mm label the padding and the gaps
-   * between blocks were taking 12 of the 30 mm, leaving the words 18 — and
-   * the auto-fit then shrinks the words, never the air. Tightening both hands
-   * that back to the type without moving a single block. The sides stay wider
-   * than the top and bottom: the B2 Pro's head is 48 mm across 50 mm paper, so
-   * about a millimetre at each edge may never be printed.
-   */
   padding: calc(1.2 * var(--u)) calc(2.6 * var(--u));
 }
 
 .cl-mono .cl-head {
-  padding-bottom: 0;
+  background: transparent;
+  color: #000000;
+  border-radius: 0;
+  padding: 0;
   border-bottom: none;
+}
+
+.cl-mono .cl-roaster,
+.cl-mono .cl-roast-name {
+  color: #000000;
+}
+
+.cl-mono .cl-foot-cell {
+  flex-direction: row;
+  gap: calc(0.7 * var(--u));
+  align-items: baseline;
+}
+
+.cl-mono .cl-foot-k {
+  font-size: inherit;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #000000;
 }
 
 .cl-mono .cl-note {

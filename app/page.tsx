@@ -1000,7 +1000,7 @@ export default function LibraryPage() {
                               <span className="truncate">{tr("restocking")}</span>
                             </span>
                           )}
-                          {cardGroup && (
+                          {cardGroup && !(label.restocking && isInStockGroup(cardGroup)) && (
                             <span
                               className="inline-flex w-full items-center justify-center gap-1 rounded-full bg-paper px-1.5 py-0.5 text-center text-[0.55rem] font-semibold text-ink/85"
                               title={cardGroup.name}
