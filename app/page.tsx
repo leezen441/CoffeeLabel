@@ -557,8 +557,8 @@ export default function LibraryPage() {
 
   return (
     <div className="flex-1 bg-paper pb-24">
-      {/* MOYA-style centered editorial header */}
-      <header className="sticky top-0 z-20 border-b border-line/70 bg-paper/95 backdrop-blur-sm">
+      {/* MOYA-style centered editorial header in Espresso */}
+      <header className="sticky top-0 z-20 border-b border-cocoa/60 bg-ink text-paper">
         <div className="mx-auto grid max-w-2xl grid-cols-[1fr_auto_1fr] items-center px-5 py-3.5">
           <div className="flex items-center">
             <button
@@ -567,11 +567,11 @@ export default function LibraryPage() {
               aria-expanded={showFilters}
               aria-label={tr("filters")}
               title={tr("filters")}
-              className="relative flex h-9 w-9 items-center justify-center rounded-full text-ink transition hover:bg-surface"
+              className="relative flex h-9 w-9 items-center justify-center rounded-full text-paper transition hover:bg-cocoa"
             >
               <MenuLinesIcon />
               {extraFilterCount > 0 && (
-                <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-cocoa" />
+                <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-almond" />
               )}
             </button>
           </div>
@@ -581,6 +581,7 @@ export default function LibraryPage() {
             onClick={() => {
               setReady("all");
               setOnlyFavorites(false);
+              setOnlyRestocking(false);
               saveGroups([]);
               setMethod("");
               setQuery("");
@@ -588,16 +589,16 @@ export default function LibraryPage() {
             }}
             className="flex flex-col items-center text-center"
           >
-            <span className="font-serif text-[1.45rem] leading-none font-medium tracking-[0.22em] text-ink">
+            <span className="font-serif text-[1.45rem] leading-none font-medium tracking-[0.22em] text-paper">
               BEAN LABEL
             </span>
-            <span className="mt-1 text-[0.55rem] font-medium uppercase tracking-[0.28em] text-muted">
+            <span className="mt-1 text-[0.55rem] font-medium uppercase tracking-[0.28em] text-almond">
               COFFEE STUDIO
             </span>
           </button>
 
           <div className="flex items-center justify-end gap-1.5">
-            <LangToggle />
+            <LangToggle dark />
           </div>
         </div>
       </header>
