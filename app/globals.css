@@ -823,24 +823,29 @@ body {
   --u: calc(var(--lw) / 100);
   background: #ffffff;
   color: #000000;
-  box-shadow: inset 0 0 0 max(1px, calc(0.32 * var(--u))) #000000;
-  padding: calc(3.2 * var(--u)) calc(3.8 * var(--u)) calc(3 * var(--u));
+  box-shadow: none;
+  /* Tight edge-to-edge framing for thermal rolls (e.g. NIIMBOT 50x30 / 100x70) */
+  padding: calc(1.2 * var(--u)) calc(1.6 * var(--u)) calc(1.2 * var(--u));
 }
 
 .cl-mono .cl-fit {
-  gap: calc(1.7 * var(--u));
+  gap: calc(1.05 * var(--u));
 }
 
 .cl-mono .cl-head {
   background: #000000;
   color: #ffffff;
-  border-radius: calc(1.2 * var(--u));
-  padding: calc(1.5 * var(--u)) calc(2.4 * var(--u));
+  border-radius: calc(0.9 * var(--u));
+  padding: calc(1.1 * var(--u)) calc(1.8 * var(--u));
 }
 
 .cl-mono .cl-roaster,
 .cl-mono .cl-roast-name {
   color: #ffffff;
+}
+
+.cl-mono .cl-name {
+  margin-top: calc(0.15 * var(--u));
 }
 
 .cl-mono .cl-name,
@@ -853,6 +858,8 @@ body {
 
 .cl-mono .cl-spec-grid {
   border-top-color: #000000;
+  padding-top: calc(0.9 * var(--u));
+  gap: calc(0.8 * var(--u)) calc(2 * var(--u));
 }
 
 .cl-mono .cl-spec-k,
@@ -864,12 +871,16 @@ body {
 .cl-mono .cl-notes-box {
   background: #ffffff;
   border: max(1px, calc(0.22 * var(--u))) solid #000000;
+  border-radius: calc(0.9 * var(--u));
+  padding: calc(1 * var(--u)) calc(1.4 * var(--u));
+  gap: calc(0.6 * var(--u));
 }
 
 .cl-mono .cl-note {
   background: #ffffff;
   border: max(0.75px, calc(0.18 * var(--u))) solid #000000;
   color: #000000;
+  padding: calc(0.3 * var(--u)) calc(1.1 * var(--u));
 }
 
 .cl-mono .cl-rule {
