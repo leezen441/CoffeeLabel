@@ -110,7 +110,16 @@ export default function BrewGuide({
     );
   }
 
-  const theme = paletteFor(label);
+  // Unified Espresso · Cocoa · Stone · Almond · Ivory editorial theme for the page chrome
+  const uiTheme: Palette = {
+    ...paletteFor(label),
+    paper: "#F8F4EE",
+    ink: "#2C1B0E",
+    accent: "#2C1B0E",
+    muted: "#685543",
+    rule: "#DFD5C8",
+    bean: "#4D3221",
+  };
   const brews = label.brews.filter((b) => b.name || b.steps.some((s) => s.text));
   // Nothing picked yet, or the pick no longer exists: the first method.
   const active = Math.max(
@@ -146,32 +155,58 @@ export default function BrewGuide({
   }
 
   return (
-    <div className="flex-1" style={{ background: theme.paper, color: theme.ink }}>
-      <div className="mx-auto max-w-xl px-5 py-8">
-        {/* The bag's own sticker, exactly as the library and the printer draw
-            it. It already carries the roaster, name, origin, notes, the roast
-            scale and the peak window, and reading the real label beats a
-            second, different arrangement of the same facts. */}
-        <div className="mb-5 flex items-start justify-between gap-3">
-          <p
-            className="text-xs font-bold uppercase tracking-[0.18em]"
-            style={{ color: theme.accent }}
-          >
-            {tr("brewGuide")}
-          </p>
-          <LangToggle tone={theme} />
+    <div className="flex-1 bg-paper text-ink">
+      {/* Matching Espresso editorial header */}
+      <header className="sticky top-0 z-20 border-b border-cocoa/60 bg-ink text-paper">
+        <div className="mx-auto grid max-w-2xl grid-cols-[1fr_auto_1fr] items-center px-5 py-3.5">
+          <div className="flex items-center">
+            <Link
+              href={backHref}
+              prefetch={false}
+              aria-label={fromEditor ? tr("editorWord") : tr("library")}
+              className="flex h-9 w-9 items-center justify-center rounded-full text-paper transition hover:bg-cocoa"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M15 18l-6-6 6-6" />
+              </svg>
+            </Link>
+          </div>
+
+          <div className="flex flex-col items-center text-center">
+            <span className="font-serif text-[1.35rem] leading-none font-medium tracking-[0.22em] text-paper">
+              BEAN LABEL
+            </span>
+            <span className="mt-1 text-[0.55rem] font-medium uppercase tracking-[0.28em] text-almond">
+              {tr("brewGuide")}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-end">
+            <LangToggle dark />
+          </div>
         </div>
-        {/* Full width of the column. Held to its real size instead, a small
-            label — a 50 x 30 mm thermal one, say — came out too small to read
-            without opening the viewer, which is what this block is here to
-            save you. */}
-        <div>
+      </header>
+
+      <div className="mx-auto max-w-2xl px-5 py-6 pb-12">
+        {/* Framed sticker pedestal */}
+        <section className="rounded-2xl border border-almond/20 bg-surface/85 p-3.5 sm:p-4">
           {/* Press and hold to save the sticker as a picture. */}
           <div
             ref={stickerRef}
             {...hold}
             style={noCallout}
             title={tr("holdSticker")}
+            className="overflow-hidden rounded-xl"
           >
             <StickerScaler
               label={label}
@@ -180,29 +215,23 @@ export default function BrewGuide({
               qrUrl={origin ? `${origin}/b/${label.id}` : undefined}
             />
           </div>
-          {/* The magnifier used to live on the library card. The peak line
-              keeps the right-hand end of this row to itself. */}
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+
+          <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => setZooming(true)}
                 title={tr("viewSticker")}
                 aria-label={`${tr("viewSticker")}: ${labelTitle(label)}`}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition"
-                style={{
-                  border: `1px solid ${theme.rule}`,
-                  color: theme.muted,
-                  background: "rgb(255 255 255 / 0.6)",
-                }}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-almond/35 bg-paper text-muted transition hover:border-ink hover:text-ink"
               >
                 <svg
-                  width="17"
-                  height="17"
+                  width="16"
+                  height="16"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="1.8"
+                  strokeWidth="1.9"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   aria-hidden="true"
@@ -214,43 +243,30 @@ export default function BrewGuide({
               </button>
               <Link
                 href={`/print/${label.id}`}
-                className="inline-flex h-9 items-center rounded-lg px-3 text-xs font-semibold transition"
-                style={{
-                  border: `1px solid ${theme.rule}`,
-                  color: theme.ink,
-                  background: "rgb(255 255 255 / 0.6)",
-                }}
+                prefetch={false}
+                className="inline-flex h-9 items-center rounded-full border border-almond/35 bg-paper px-4 text-xs font-semibold text-ink transition hover:border-ink"
               >
                 {tr("printStickers")}
               </Link>
               <Link
                 href={`/editor/${label.id}?from=guide`}
-                className="inline-flex h-9 items-center rounded-lg px-3 text-xs font-semibold transition"
-                style={{
-                  border: `1px solid ${theme.rule}`,
-                  color: theme.ink,
-                  background: "rgb(255 255 255 / 0.6)",
-                }}
+                prefetch={false}
+                className="inline-flex h-9 items-center rounded-full border border-almond/35 bg-paper px-4 text-xs font-semibold text-ink transition hover:border-ink"
               >
                 {tr("edit")}
               </Link>
             </div>
-            <PeakStatus label={label} className="text-sm" />
+            <PeakStatus label={label} className="text-xs font-medium" />
           </div>
-        </div>
+        </section>
 
         {brews.length === 0 && (
-          <div
-            className="mt-6 flex flex-col items-center gap-3 rounded-2xl p-6 text-center"
-            style={{ border: `1px dashed ${theme.rule}`, background: "rgb(255 255 255 / 0.45)" }}
-          >
-            <p className="text-sm" style={{ color: theme.muted }}>
-              {tr("noRecipesYet")}
-            </p>
+          <div className="mt-6 flex flex-col items-center gap-3.5 rounded-2xl border border-dashed border-almond/45 bg-surface/60 p-8 text-center">
+            <p className="text-sm text-muted">{tr("noRecipesYet")}</p>
             <Link
               href={`/editor/${label.id}?view=brews&from=guide`}
-              className="rounded-xl px-4 py-2 text-sm font-semibold transition"
-              style={{ background: theme.accent, color: theme.paper }}
+              prefetch={false}
+              className="inline-flex items-center rounded-full bg-ink px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.12em] text-paper transition hover:bg-cocoa"
             >
               {tr("addFirstRecipe")}
             </Link>
@@ -259,35 +275,38 @@ export default function BrewGuide({
 
         {brews.length > 0 && brew && (
           <>
-            <div className="mt-8 flex flex-wrap gap-2">
-              {brews.map((b, i) => (
-                <button
-                  key={b.id}
-                  onClick={() => {
-                    setActiveId(b.id);
-                    rememberMethod(label.id, b.id);
-                  }}
-                  className="rounded-full px-4 py-2 text-sm font-semibold transition"
-                  style={{
-                    background: i === active ? theme.accent : "transparent",
-                    color: i === active ? theme.paper : theme.muted,
-                    border: `1px solid ${i === active ? theme.accent : theme.rule}`,
-                  }}
-                >
-                  {b.name || `Method ${i + 1}`}
-                </button>
-              ))}
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-2">
+                {brews.map((b, i) => (
+                  <button
+                    key={b.id}
+                    onClick={() => {
+                      setActiveId(b.id);
+                      rememberMethod(label.id, b.id);
+                    }}
+                    className={`rounded-full px-4 py-1.5 text-xs font-semibold tracking-[0.06em] transition ${
+                      i === active
+                        ? "bg-ink text-paper"
+                        : "bg-surface text-muted hover:text-ink"
+                    }`}
+                  >
+                    {b.name || `Method ${i + 1}`}
+                  </button>
+                ))}
+              </div>
+              <Link
+                href={`/editor/${label.id}?view=brews&from=guide${rawBrew ? `&brew=${rawBrew.id}` : ""}`}
+                prefetch={false}
+                className="text-xs font-semibold text-muted underline underline-offset-4 transition hover:text-ink"
+              >
+                {tr("editMethods")}
+              </Link>
             </div>
 
-            <div
-              className="mt-4 rounded-2xl p-5"
-              style={{ border: `1px solid ${theme.rule}`, background: "rgb(255 255 255 / 0.6)" }}
-            >
-              <div className="mb-4 flex flex-wrap items-center gap-2">
-                <span
-                  className="text-[0.65rem] font-bold uppercase tracking-[0.12em]"
-                  style={{ color: theme.muted }}
-                >
+            <div className="mt-3.5 rounded-2xl border border-almond/20 bg-surface/85 p-5">
+              {/* Batch multiplier pills */}
+              <div className="mb-4 flex flex-wrap items-center gap-1.5">
+                <span className="mr-1 text-[0.62rem] font-semibold uppercase tracking-[0.16em] text-muted">
                   {tr("batch")}
                 </span>
                 {[0.5, 1, 1.5, 2, 3].map((f) => (
@@ -295,87 +314,79 @@ export default function BrewGuide({
                     key={f}
                     onClick={() => setFactor(f)}
                     aria-pressed={factor === f}
-                    className="rounded-full px-3 py-1 text-xs font-bold transition"
-                    style={{
-                      background: factor === f ? theme.accent : "transparent",
-                      border: `1px solid ${factor === f ? theme.accent : theme.rule}`,
-                      color: factor === f ? theme.paper : theme.muted,
-                    }}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                      factor === f
+                        ? "bg-ink text-paper"
+                        : "bg-paper text-muted hover:text-ink"
+                    }`}
                   >
                     {f}×
                   </button>
                 ))}
                 {factor !== 1 && (
-                  <span className="text-xs" style={{ color: theme.muted }}>
-                    {tr("batchNote")}
-                  </span>
+                  <span className="ml-1 text-xs text-muted">{tr("batchNote")}</span>
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                <Stat theme={theme} label={tr("water")} value={brew.waterTempC ? `${brew.waterTempC}°C` : "—"} />
+              {/* Clean 4-tile stat grid */}
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                <Stat label={tr("water")} value={brew.waterTempC ? `${brew.waterTempC}°C` : "—"} />
                 <Stat
-                  theme={theme}
                   label={tr("doseYield")}
                   value={formatDoseYield(brew.doseG, brew.yieldG) || "—"}
                 />
-                <Stat theme={theme} label={tr("ratio")} value={ratioOf(brew) || "—"} />
-                <Stat theme={theme} label={tr("time")} value={formatTime(brew.totalTime) || "—"} />
+                <Stat label={tr("ratio")} value={ratioOf(brew) || "—"} />
+                <Stat label={tr("time")} value={formatTime(brew.totalTime) || "—"} />
               </div>
+
               {(() => {
                 const g = grinderOf(brew);
                 const dial = dialLabel(brew);
                 if (!g.name && !dial) return null;
                 return (
-                  <p className="mt-4 text-sm" style={{ color: theme.muted }}>
-                    {tr("grind")}{" "}
-                    {g.name && <b style={{ color: theme.ink }}>{g.name}</b>}
-                    {g.name && dial && " · "}
-                    {dial && <b style={{ color: theme.ink }}>{dial}</b>}
-                  </p>
+                  <div className="mt-3 flex items-center gap-2 rounded-xl bg-paper px-3.5 py-2.5 text-xs text-muted">
+                    <span className="font-semibold uppercase tracking-[0.12em] text-almond">
+                      {tr("grind")}
+                    </span>
+                    <span className="font-semibold text-ink">
+                      {[g.name, dial].filter(Boolean).join(" · ")}
+                    </span>
+                  </div>
                 );
               })()}
 
               {brew.steps.some((s) => s.text.trim()) && (
                 <button
                   onClick={() => openTimer(brew)}
-                  className="mt-5 w-full rounded-xl px-4 py-3 text-base font-bold"
-                  style={{ background: theme.accent, color: theme.paper }}
+                  className="mt-4 w-full rounded-full bg-ink px-5 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-paper transition hover:bg-cocoa"
                 >
                   {tr("startTimer")}
                 </button>
               )}
 
               {brew.steps.some((s) => s.text.trim()) && (
-                <ol className="mt-5 flex flex-col gap-3">
+                <ol className="mt-5 divide-y divide-almond/20">
                   {brew.steps
                     .filter((s) => s.text.trim())
                     .map((step, i) => (
-                      <li key={step.id} className="flex gap-3">
-                        <span
-                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold"
-                          style={{ background: theme.accent, color: theme.paper }}
-                        >
+                      <li key={step.id} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-ink text-[0.68rem] font-semibold text-paper">
                           {i + 1}
                         </span>
-                        <span className="flex-1 pt-0.5 text-[0.95rem] leading-snug">
+                        <span className="min-w-0 flex-1 pt-0.5 text-sm leading-snug text-ink">
                           {step.text}
                         </span>
-                        {pourLabel(brew.steps, i) && (
-                          <span
-                            className="pt-1 font-mono text-xs whitespace-nowrap"
-                            style={{ color: theme.ink }}
-                          >
-                            {pourLabel(brew.steps, i)}
-                          </span>
-                        )}
-                        {stepTimeLabel(step) && (
-                          <span
-                            className="pt-1 font-mono text-xs whitespace-nowrap"
-                            style={{ color: theme.muted }}
-                          >
-                            {stepTimeLabel(step)}
-                          </span>
+                        {(pourLabel(brew.steps, i) || stepTimeLabel(step)) && (
+                          <div className="flex shrink-0 flex-col items-end gap-0.5 font-mono text-xs">
+                            {pourLabel(brew.steps, i) && (
+                              <span className="font-semibold text-ink">
+                                {pourLabel(brew.steps, i)}
+                              </span>
+                            )}
+                            {stepTimeLabel(step) && (
+                              <span className="text-muted">{stepTimeLabel(step)}</span>
+                            )}
+                          </div>
                         )}
                       </li>
                     ))}
@@ -389,33 +400,17 @@ export default function BrewGuide({
           <BrewLog
             labelId={label.id}
             brew={rawBrew}
-            theme={theme}
+            theme={uiTheme}
             onStart={openTimer}
             onApply={applyBrew}
           />
         )}
-
-        <div className="mt-10 flex gap-2 text-sm">
-          <Link
-            href={`/editor/${label.id}?view=brews&from=guide${rawBrew ? `&brew=${rawBrew.id}` : ""}`}
-            prefetch
-            className="btn"
-          >
-            {tr("editMethods")}
-          </Link>
-          <Link href={`/print/${label.id}`} prefetch className="btn">
-            {tr("print")}
-          </Link>
-          <Link href={backHref} prefetch className="btn btn-ghost">
-            {fromEditor ? tr("editorWord") : tr("library")}
-          </Link>
-        </div>
       </div>
 
       {timing && (
         <BrewTimer
           brew={timing}
-          theme={theme}
+          theme={uiTheme}
           onClose={() => {
             setPicked(null);
             setAutoClosed(true);
@@ -443,23 +438,20 @@ export default function BrewGuide({
 }
 
 function Stat({
-  theme,
   label,
   value,
 }: {
-  theme: Palette;
   label: string;
   value: string;
 }) {
   return (
-    <div>
-      <div
-        className="text-[0.625rem] font-bold uppercase tracking-[0.1em]"
-        style={{ color: theme.muted }}
-      >
+    <div className="rounded-xl bg-paper px-3 py-2.5">
+      <div className="text-[0.6rem] font-semibold uppercase tracking-[0.14em] text-muted">
         {label}
       </div>
-      <div className="mt-0.5 font-mono text-lg font-semibold">{value}</div>
+      <div className="mt-1 font-mono text-base font-semibold text-ink sm:text-lg">
+        {value}
+      </div>
     </div>
   );
 }
